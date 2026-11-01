@@ -12,6 +12,7 @@ const PERSONAS = [
   { id: 'u_usman', label: 'Usman Khalid', role: 'Recruiter · Arbisoft' },
   { id: 'u_bilal', label: 'Bilal Siddiqui', role: 'Recruiter · VentureDive (pending)' },
   { id: 'u_admin', label: 'Sana Tariq', role: 'Admin · Career Services' },
+  { id: 'u_super', label: 'Dr. Ahmed Raza', role: 'Super Admin · Platform owner' },
 ]
 
 export default function DemoPanel() {
@@ -77,6 +78,10 @@ export default function DemoPanel() {
                   toast(r.ok ? { title: `${r.student.name} scanned the stall`, description: `${r.interaction.score}% match`, tone: 'success' } : { title: r.message, tone: 'warning' })
                 }}>Scan</Button>
               </div>
+            </div>
+            <div>
+              <div className="mb-2 text-[11px] font-semibold tracking-wider text-white/50 uppercase">Admin invitation emails</div>
+              <SegmentedControl size="sm" className="w-full bg-white/10 ring-white/10 [&>button]:flex-1" value={s.meta?.demoEmailOutage ? 'fail' : 'ok'} onChange={(v) => (actions.setDemoEmailOutage(v === 'fail'), toast({ title: v === 'fail' ? 'Invitation emails will fail' : 'Invitation emails will be delivered', description: 'Demo inbox only. No real email is sent.', tone: v === 'fail' ? 'warning' : 'success', duration: 2500 }))} options={[{ value: 'ok', label: 'Delivering' }, { value: 'fail', label: 'Simulate outage' }]} />
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3">
               <a href={window.location.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-brand-300 hover:text-white"><ExternalLink className="size-3.5" /> Open a second tab</a>

@@ -28,7 +28,9 @@ export default function Users() {
   const [role, setRole] = useState("all")
   const [q, setQ] = useState("")
   const [confirm, setConfirm] = useState(null)
-  const rows = s.users.filter(
+  // Super Admin accounts are not listed for University Admins; admin rows are read-only here.
+  const people = s.users.filter((u) => ROLE[u.role])
+  const rows = people.filter(
     (u) =>
       (role === "all" || u.role === role) &&
       (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())),
@@ -41,7 +43,8 @@ export default function Users() {
         : u.title
   const apply = (u) => {
     const next = u.status === "suspended" ? "active" : "suspended"
-    actions.setUserStatus(u.id, next)
+    const r = actions.setUserStatus(u.id, next)
+    if (!r?.ok) return toast({ title: r?.message || "That change isn\u2019t allowed.", tone: "warning" })
     toast({
       title: `${u.name} ${next === "suspended" ? "suspended" : "reactivated"}`,
       tone: next === "suspended" ? "warning" : "success",
@@ -52,7 +55,7 @@ export default function Users() {
     <div>
       <PageHeader
         title="Users"
-        description="Everyone with a FairConnect account."
+        description="Students, recruiters and University Admins. Administrator accounts are managed by the Super Admin."
       />
       <Card>
         <div className="flex flex-wrap items-center gap-2 p-4">
@@ -69,7 +72,7 @@ export default function Users() {
             value={role}
             onChange={setRole}
             options={[
-              { value: "all", label: "All", count: s.users.length },
+              { value: "all", label: "All", count: people.length },
               ...Object.entries(ROLE).map(([k, [l]]) => ({
                 value: k,
                 label: `${l}s`,
@@ -131,6 +134,8 @@ export default function Users() {
                 <td className={cx(td, "text-right")}>
                   {u.id === user.id ? (
                     <span className="text-xs text-ink-400">You</span>
+                  ) : u.role === "admin" ? (
+                    <span className="text-xs text-ink-400">Managed by Super Admin</span>
                   ) : u.status === "suspended" ? (
                     <Button
                       size="sm"

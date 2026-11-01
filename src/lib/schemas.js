@@ -1,5 +1,11 @@
 import * as Yup from "yup"
 import {
+  ADMIN_PASSWORD_MIN,
+  SUSPEND_REASON,
+  adminDomainsLabel,
+  isAdminEmail,
+} from "@/lib/adminInvites"
+import {
   STALL_LIMITS,
   MAX_ZONES,
   NEW_ZONE,
@@ -342,4 +348,45 @@ export const stallCodeSchema = Yup.object({
   code: Yup.string()
     .trim()
     .required("Enter the code printed under the stall QR."),
+})
+
+// ---------- Super Admin ----------
+export const adminInviteSchema = Yup.object({
+  name: Yup.string()
+    .trim()
+    .min(2, "Enter the full name.")
+    .max(80, "Keep the name under 80 characters.")
+    .required("Enter the full name."),
+  email: Yup.string()
+    .trim()
+    .required("Enter a UOL staff email.")
+    .email("Enter a valid email address.")
+    .test(
+      "admin-domain",
+      `Use a ${adminDomainsLabel} staff address. Student addresses can't be invited.`,
+      (v) => isAdminEmail(v),
+    ),
+})
+
+export const acceptInviteSchema = Yup.object({
+  name: Yup.string()
+    .trim()
+    .min(2, "Enter your full name.")
+    .max(80, "Keep the name under 80 characters.")
+    .required("Enter your full name."),
+  password: Yup.string()
+    .min(ADMIN_PASSWORD_MIN, `At least ${ADMIN_PASSWORD_MIN} characters.`)
+    .max(128, "Keep it under 128 characters.")
+    .required(`At least ${ADMIN_PASSWORD_MIN} characters.`),
+  confirm: Yup.string()
+    .oneOf([Yup.ref("password")], "Passwords don't match.")
+    .required("Confirm your password."),
+})
+
+export const suspendSchema = Yup.object({
+  reason: Yup.string()
+    .trim()
+    .min(SUSPEND_REASON.min, `Give a reason of at least ${SUSPEND_REASON.min} characters.`)
+    .max(SUSPEND_REASON.max, `Keep it under ${SUSPEND_REASON.max} characters.`)
+    .required("A reason is required."),
 })

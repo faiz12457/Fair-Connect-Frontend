@@ -15,12 +15,14 @@ import { useAdmin } from "./common"
 export default function Audit() {
   const { s } = useAdmin()
   const [q, setQ] = useState("")
+  // Administrator-management and sign-in events are visible to the Super Admin only.
   const rows = s.audit.filter(
     (a) =>
-      !q ||
-      `${a.actor} ${a.action} ${a.target}`
-        .toLowerCase()
-        .includes(q.toLowerCase()),
+      (a.category || "operations") === "operations" &&
+      (!q ||
+        `${a.actor} ${a.action} ${a.target}`
+          .toLowerCase()
+          .includes(q.toLowerCase())),
   )
   return (
     <div>

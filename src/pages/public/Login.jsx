@@ -12,16 +12,19 @@ const DEMO = [
   ['Ayesha Rehman', 'Student', 'ayesha.rehman@student.uol.edu.pk'],
   ['Usman Khalid', 'Recruiter · Arbisoft', 'usman.khalid@arbisoft.com'],
   ['Sana Tariq', 'Admin · Career Services', 'sana.tariq@uol.edu.pk'],
+  ['Dr. Ahmed Raza', 'Super Admin · Platform owner', 'ahmed.raza@uol.edu.pk'],
 ]
 
 export default function Login() {
   const [params] = useSearchParams()
   const returnTo = params.get('returnTo')
   const justVerified = params.get('verified') === '1'
+  const suspended = params.get('reason') === 'suspended'
+  const invited = params.get('invited') === '1'
   const loc = useLocation()
   const navigate = useNavigate()
   const finish = (user) => {
-    const ok = returnTo && (returnTo.startsWith('/c/') || returnTo.startsWith('/fair/') || returnTo.startsWith(`/${user.role}`))
+    const ok = returnTo && (returnTo.startsWith('/c/') || returnTo.startsWith('/fair/') || returnTo === homeFor(user) || returnTo.startsWith(`${homeFor(user)}/`))
     navigate(ok ? returnTo : homeFor(user), { replace: true })
   }
   const formik = useFormik({
@@ -39,6 +42,16 @@ export default function Login() {
     <AuthLayout>
       <h1 className="text-[28px] font-bold">Sign in</h1>
       <p className="mt-1.5 text-[15px] text-ink-600">{returnTo?.startsWith('/c/') ? 'Sign in to share your profile with this company.' : justVerified ? 'Your account is active.' : 'Welcome back to FairConnect.'}</p>
+      {suspended && !error && (
+        <Callout tone="danger" className="mt-5" title="Your account has been suspended">
+          You were signed out. Contact the FairConnect Super Admin if you think this is a mistake.
+        </Callout>
+      )}
+      {invited && !error && (
+        <Callout tone="success" className="mt-5" title="Administrator account created">
+          Sign in with the password you just set.
+        </Callout>
+      )}
       {justVerified && !error && (
         <Callout tone="success" className="mt-5" title="Email verified">
           {returnTo === '/student/onboarding' ? 'Sign in to set up your profile.' : 'Sign in to continue.'}

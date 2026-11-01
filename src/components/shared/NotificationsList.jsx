@@ -5,7 +5,7 @@ import { Card, EmptyState, Button, IconTile } from '@/components/ui'
 import { timeAgo, cx } from '@/lib/format'
 import { useNotifications } from './NotificationBell'
 
-const KIND = { account: ['ID', 'success'], fair: ['FC', 'brand'], status: ['ST', 'success'], interview: ['IV', 'ai'], visitor: ['QR', 'brand'], stall: ['QR', 'navy'], company: ['CO', 'orange'], info: ['i', 'gray'] }
+const KIND = { account: ['ID', 'success'], fair: ['FC', 'brand'], status: ['ST', 'success'], interview: ['IV', 'ai'], visitor: ['QR', 'brand'], stall: ['QR', 'navy'], company: ['CO', 'orange'], admin: ['SA', 'ai'], email: ['@', 'danger'], info: ['i', 'gray'] }
 
 export default function NotificationsList({ to }) {
   const { list, unread } = useNotifications(to)

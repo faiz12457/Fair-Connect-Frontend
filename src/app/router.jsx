@@ -12,6 +12,7 @@ import RegisterStudent from "@/pages/public/RegisterStudent"
 import RegisterRecruiter from "@/pages/public/RegisterRecruiter"
 import VerifyEmail from "@/pages/public/VerifyEmail"
 import ForgotPassword from "@/pages/public/ForgotPassword"
+import AcceptInvite from "@/pages/public/AcceptInvite"
 import ErrorPage from "@/pages/public/ErrorPage"
 
 import StudentShell from "@/pages/student/StudentShell"
@@ -71,6 +72,13 @@ import UniversitySettings from "@/pages/admin/UniversitySettings"
 import Audit from "@/pages/admin/Audit"
 import AdminNotifications from "@/pages/admin/Notifications"
 
+import SuperAdminShell from "@/pages/super-admin/SuperAdminShell"
+import SuperAdminOverview from "@/pages/super-admin/Overview"
+import Administrators from "@/pages/super-admin/Administrators"
+import Invitations from "@/pages/super-admin/Invitations"
+import ActivityLog from "@/pages/super-admin/ActivityLog"
+import SuperAdminNotifications from "@/pages/super-admin/Notifications"
+
 function Root() {
   const { theme } = useTheme()
   return (
@@ -111,6 +119,7 @@ export const router = createBrowserRouter(
         { path: "/register/recruiter", element: <RegisterRecruiter /> },
         { path: "/verify-email", element: <VerifyEmail /> },
         { path: "/forgot-password", element: <ForgotPassword /> },
+        { path: "/accept-invite", element: <AcceptInvite /> },
         { path: "/c/:companyId/:fairId", element: <ShareConsent /> },
         { path: "/fair/:fairId/checkin", element: <CheckIn /> },
         { path: "/403", element: <ErrorPage code={403} /> },
@@ -183,6 +192,18 @@ export const router = createBrowserRouter(
             { path: "users", element: <Users /> },
             { path: "audit", element: <Audit /> },
             { path: "notifications", element: <AdminNotifications /> },
+            { path: "*", element: <ErrorPage /> },
+          ],
+        },
+        {
+          path: "/super-admin",
+          element: <SuperAdminShell />,
+          children: [
+            { index: true, element: <SuperAdminOverview /> },
+            { path: "admins", element: <Administrators /> },
+            { path: "invitations", element: <Invitations /> },
+            { path: "activity", element: <ActivityLog /> },
+            { path: "notifications", element: <SuperAdminNotifications /> },
             { path: "*", element: <ErrorPage /> },
           ],
         },

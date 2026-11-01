@@ -356,8 +356,79 @@ export function createSeed() {
     emailOutbox.push({ id: `mail_${p.id}`, to: email, kind: 'verify', subject: 'Verify your FairConnect email', link: `/verify-email?token=${p.token}`, token: p.token, userId: `u_${p.id}`, at: new Date(issued).toISOString() })
   })
 
+  // ---------- Super Admin demo data ----------
+  // Appended without random calls so every record above stays identical. Invitation links store only a
+  // SHA-256 hash; the raw demo tokens appear only in the simulated outbox (emailOutbox).
+  const H = 3600000
+  const D = 24 * H
+  const ago = (ms) => new Date(now.getTime() - ms).toISOString()
+  const ahead = (ms) => new Date(now.getTime() + ms).toISOString()
+  const adminMeta = {
+    u_admin: { createdAt: ago(117 * D), emailVerifiedAt: ago(117 * D), lastLoginAt: ago(2 * H), createdVia: 'admin_invitation', invitationId: 'inv_sana' },
+    u_admin2: { createdAt: ago(89 * D), emailVerifiedAt: ago(89 * D), lastLoginAt: ago(3 * D), createdVia: 'admin_invitation', invitationId: 'inv_imran' },
+  }
+  users.forEach((u) => adminMeta[u.id] && Object.assign(u, { emailVerified: true, ...adminMeta[u.id] }))
+  users.push(
+    { id: 'u_admin3', role: 'admin', name: 'Farah Naeem', title: 'Placement Coordinator', email: 'farah.naeem@uol.edu.pk', password: 'demo1234', status: 'suspended', emailVerified: true, emailVerifiedAt: ago(59 * D), createdAt: ago(59 * D), lastLoginAt: ago(9 * D), createdVia: 'admin_invitation', invitationId: 'inv_farah', statusChangedAt: ago(2 * D), suspension: { reason: "Moved to the Registrar's office and no longer needs Career Services access.", by: 'u_super', at: ago(2 * D) } },
+    { id: 'u_super', role: 'super_admin', name: 'Dr. Ahmed Raza', title: 'Director, Career Services', email: 'ahmed.raza@uol.edu.pk', password: 'demo1234', status: 'active', emailVerified: true, emailVerifiedAt: ago(120 * D), createdAt: ago(120 * D), lastLoginAt: ago(1 * H), createdVia: 'bootstrap' },
+  )
+
+  const sent = (at) => ({ status: 'sent', attempts: 1, lastAttemptAt: at })
+  const adminInvitations = [
+    { id: 'inv_saad', email: 'saad.javed@uol.edu.pk', name: 'Saad Javed', status: 'pending', tokenHash: 'efdc2f4070f7c0a173b70f44e87940442815076a9395632d07c654a5abb8c578', expiresAt: ahead(69 * H), invitedBy: 'u_super', createdAt: ago(3 * H), lastSentAt: ago(3 * H), resendCount: 0, resentAt: [], delivery: { status: 'failed', attempts: 1, lastAttemptAt: ago(3 * H), lastErrorCode: 'SMTP_TIMEOUT' } },
+    { id: 'inv_hira', email: 'hira.malik@uol.edu.pk', name: 'Hira Malik', status: 'pending', tokenHash: '2545b9d93c1cf08b2dd3f2a7c28a98fe02eb45d4e7fb64a6653932ac61288165', expiresAt: ahead(52 * H), invitedBy: 'u_super', createdAt: ago(20 * H), lastSentAt: ago(20 * H), resendCount: 0, resentAt: [], delivery: sent(ago(20 * H)) },
+    { id: 'inv_ali', email: 'ali.hassan@uol.edu.pk', name: 'Ali Hassan', status: 'pending', tokenHash: '5d4c69b2e19cd3d36d3bc8a1c8a2e3c84965923c63dbd6efd9d832768a35c775', expiresAt: ago(2 * D), invitedBy: 'u_super', createdAt: ago(5 * D), lastSentAt: ago(5 * D), resendCount: 0, resentAt: [], delivery: sent(ago(5 * D)) },
+    { id: 'inv_nida', email: 'nida.farooq@uol.edu.pk', name: 'Nida Farooq', status: 'revoked', tokenHash: '3a90c611f23c915c84e5b80f19da45ee617155beb1a7185b5f91c1e9b9d9f0dc', expiresAt: ago(7 * D), invitedBy: 'u_super', createdAt: ago(10 * D), lastSentAt: ago(10 * D), resendCount: 0, resentAt: [], delivery: sent(ago(10 * D)), revokedAt: ago(9 * D), revokedBy: 'u_super', revokeReason: 'Sent to the wrong address.' },
+    { id: 'inv_farah', email: 'farah.naeem@uol.edu.pk', name: 'Farah Naeem', status: 'accepted', tokenHash: null, expiresAt: ago(57 * D), invitedBy: 'u_super', createdAt: ago(60 * D), lastSentAt: ago(60 * D), resendCount: 0, resentAt: [], delivery: sent(ago(60 * D)), acceptedAt: ago(59 * D), acceptedUserId: 'u_admin3' },
+    { id: 'inv_imran', email: 'imran.shafiq@uol.edu.pk', name: 'Imran Shafiq', status: 'accepted', tokenHash: null, expiresAt: ago(87 * D), invitedBy: 'u_super', createdAt: ago(90 * D), lastSentAt: ago(90 * D), resendCount: 1, resentAt: [ago(90 * D)], delivery: sent(ago(90 * D)), acceptedAt: ago(89 * D), acceptedUserId: 'u_admin2' },
+    { id: 'inv_sana', email: 'sana.tariq@uol.edu.pk', name: 'Sana Tariq', status: 'accepted', tokenHash: null, expiresAt: ago(115 * D), invitedBy: 'u_super', createdAt: ago(118 * D), lastSentAt: ago(118 * D), resendCount: 0, resentAt: [], delivery: sent(ago(118 * D)), acceptedAt: ago(117 * D), acceptedUserId: 'u_admin' },
+  ]
+  const inviteSubject = "You're invited to administer FairConnect at UOL"
+  ;[['inv_hira', 'hira.malik@uol.edu.pk', 'demo-invite-hira', 20 * H], ['inv_ali', 'ali.hassan@uol.edu.pk', 'demo-invite-ali', 5 * D], ['inv_nida', 'nida.farooq@uol.edu.pk', 'demo-invite-nida', 10 * D]].forEach(([invitationId, to, raw, at]) =>
+    emailOutbox.push({ id: `mail_${invitationId}`, to, kind: 'admin_invite', subject: inviteSubject, link: `/accept-invite?token=${raw}`, at: ago(at), invitationId }),
+  )
+
+  // Existing operations entries were all made by Sana; give them the structured fields.
+  audit.forEach((a) => Object.assign(a, { actorId: 'u_admin', actorRole: 'admin', category: 'operations', outcome: 'success' }))
+  const SYS = { actor: 'System', actorId: null, actorRole: 'system' }
+  const SA = { actor: 'Dr. Ahmed Raza', actorId: 'u_super', actorRole: 'super_admin' }
+  const who = (id, name) => ({ actor: name, actorId: id, actorRole: 'admin' })
+  const inv = (id) => ({ targetId: id, targetKind: 'admin_invitation' })
+  const usr = (id) => ({ targetId: id, targetKind: 'user' })
+  const ev = (id, at, actor, code, action, target, extra = {}) => ({ id, at: ago(at), ...actor, code, action, target, category: 'admin_management', outcome: 'success', ...extra })
+  const auth = (id, at, actor, code, action, target, extra = {}) => ev(id, at, actor, code, action, target, { category: 'auth', ...extra })
+  audit.push(
+    ev('a_sa01', 120 * D, SYS, 'super_admin.bootstrapped', 'Created Super Admin (server script)', 'Dr. Ahmed Raza · ahmed.raza@uol.edu.pk', usr('u_super')),
+    ev('a_sa02', 118 * D, SA, 'admin.invited', 'Invited administrator', 'Sana Tariq · sana.tariq@uol.edu.pk', inv('inv_sana')),
+    ev('a_sa03', 118 * D - 2000, SA, 'admin.invitation_email_sent', 'Invitation email sent', 'sana.tariq@uol.edu.pk', inv('inv_sana')),
+    ev('a_sa04', 117 * D, who('u_admin', 'Sana Tariq'), 'admin.invitation_accepted', 'Accepted administrator invitation', 'sana.tariq@uol.edu.pk', usr('u_admin')),
+    ev('a_sa05', 90 * D, SA, 'admin.invited', 'Invited administrator', 'Imran Shafiq · imran.shafiq@uol.edu.pk', inv('inv_imran')),
+    ev('a_sa06', 90 * D - 2000, SA, 'admin.invitation_resent', 'Resent invitation', 'imran.shafiq@uol.edu.pk', inv('inv_imran')),
+    ev('a_sa07', 89 * D, who('u_admin2', 'Imran Shafiq'), 'admin.invitation_accepted', 'Accepted administrator invitation', 'imran.shafiq@uol.edu.pk', usr('u_admin2')),
+    ev('a_sa08', 60 * D, SA, 'admin.invited', 'Invited administrator', 'Farah Naeem · farah.naeem@uol.edu.pk', inv('inv_farah')),
+    ev('a_sa09', 59 * D, who('u_admin3', 'Farah Naeem'), 'admin.invitation_accepted', 'Accepted administrator invitation', 'farah.naeem@uol.edu.pk', usr('u_admin3')),
+    ev('a_sa10', 10 * D, SA, 'admin.invited', 'Invited administrator', 'Nida Farooq · nida.farooq@uol.edu.pk', inv('inv_nida')),
+    ev('a_sa11', 9 * D, SA, 'admin.invitation_revoked', 'Revoked invitation', 'nida.farooq@uol.edu.pk', { ...inv('inv_nida'), reason: 'Sent to the wrong address.' }),
+    ev('a_sa12', 5 * D, SA, 'admin.invited', 'Invited administrator', 'Ali Hassan · ali.hassan@uol.edu.pk', inv('inv_ali')),
+    ev('a_sa13', 2 * D, SA, 'admin.suspended', 'Suspended administrator', 'Farah Naeem · farah.naeem@uol.edu.pk', { ...usr('u_admin3'), reason: "Moved to the Registrar's office and no longer needs Career Services access." }),
+    auth('a_sa14', 1 * D, who('u_admin3', 'Farah Naeem'), 'auth.login_blocked_suspended', 'Sign-in blocked (account suspended)', 'farah.naeem@uol.edu.pk', { ...usr('u_admin3'), outcome: 'failure' }),
+    ev('a_sa15', 20 * H, SA, 'admin.invited', 'Invited administrator', 'Hira Malik · hira.malik@uol.edu.pk', inv('inv_hira')),
+    ev('a_sa16', 20 * H - 2000, SA, 'admin.invitation_email_sent', 'Invitation email sent', 'hira.malik@uol.edu.pk', inv('inv_hira')),
+    auth('a_sa17', 3 * D + 60000, { actor: 'Unknown visitor', actorId: null, actorRole: 'anonymous' }, 'auth.login_failed', 'Sign-in failed (wrong password)', 'imran.shafiq@uol.edu.pk', { ...usr('u_admin2'), outcome: 'failure' }),
+    auth('a_sa18', 3 * D, who('u_admin2', 'Imran Shafiq'), 'auth.login_succeeded', 'Signed in', 'imran.shafiq@uol.edu.pk', usr('u_admin2')),
+    ev('a_sa19', 3 * H, SA, 'admin.invited', 'Invited administrator', 'Saad Javed · saad.javed@uol.edu.pk', inv('inv_saad')),
+    ev('a_sa20', 3 * H - 10000, SA, 'admin.invitation_email_failed', 'Invitation email failed', 'saad.javed@uol.edu.pk', { ...inv('inv_saad'), outcome: 'failure', details: { errorCode: 'SMTP_TIMEOUT' } }),
+    auth('a_sa21', 2 * H, who('u_admin', 'Sana Tariq'), 'auth.login_succeeded', 'Signed in', 'sana.tariq@uol.edu.pk', usr('u_admin')),
+    auth('a_sa22', 1 * H, SA, 'auth.login_succeeded', 'Signed in', 'ahmed.raza@uol.edu.pk', usr('u_super')),
+  )
+  audit.sort((a, b) => new Date(b.at) - new Date(a.at))
+  notifications.push(
+    { id: 'n_sa1', to: 'super_admin', title: 'Invitation email to Saad Javed failed', body: 'The email provider timed out. Retry from Invitations once delivery is working.', link: '/super-admin/invitations?open=inv_saad', at: ago(3 * H - 10000), read: false, kind: 'email' },
+    { id: 'n_sa2', to: 'super_admin', title: 'Imran Shafiq accepted their invitation', body: 'They can now sign in as a University Admin.', link: '/super-admin/admins?open=u_admin2', at: ago(89 * D), read: true, kind: 'admin' },
+  )
+
   return {
-    version: 3,
+    version: 4,
     university,
     users,
     students,
@@ -373,7 +444,8 @@ export function createSeed() {
     emailTokens,
     emailOutbox,
     audit,
-    meta: { seededAt: now.toISOString() },
+    adminInvitations,
+    meta: { seededAt: now.toISOString(), demoEmailOutage: false },
   }
 }
 

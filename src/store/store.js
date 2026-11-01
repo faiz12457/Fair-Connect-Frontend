@@ -3,6 +3,17 @@ import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
 import { uid } from '@/lib/format'
 import {
+  ADMIN_PASSWORD_MIN,
+  INVITE_MAX_RESENDS_PER_DAY,
+  INVITE_TTL_MS,
+  SUSPEND_REASON,
+  adminDomainsLabel,
+  inviteStatus,
+  isAdminEmail,
+  resendCooldownLeft,
+  resendsToday,
+} from '@/lib/adminInvites'
+import {
   DEFAULT_ZONES,
   emptyQr,
   NEW_ZONE,
@@ -21,7 +32,7 @@ import {
 
 const KEY = 'fairconnect-demo-v1'
 const SESSION_KEY = 'fairconnect-session'
-const VERSION = 3
+const VERSION = 4
 
 // ---------- migrations ----------
 // Each step upgrades persisted demo data by one version. Steps are idempotent and chained,
@@ -63,6 +74,34 @@ const MIGRATIONS = {
       })
       .filter(Boolean)
     d.audit = (d.audit || []).filter((a) => !ACADEMIC_AUDIT.has(a.action))
+  },
+  // v3 → v4: Super Admin role, administrator invitations and a structured audit log.
+  // Demo records come from the current seed; existing data is only extended, never replaced.
+  3: (d) => {
+    const fresh = createSeed()
+    const users = d.users || (d.users = [])
+    fresh.users
+      .filter((u) => u.role === 'admin' || u.role === 'super_admin')
+      .forEach((fu) => {
+        const mine = users.find((u) => u.id === fu.id)
+        if (mine) {
+          for (const k of ['createdAt', 'emailVerifiedAt', 'lastLoginAt', 'createdVia', 'invitationId']) if (mine[k] === undefined) mine[k] = fu[k]
+        } else if (!users.some((u) => u.email.toLowerCase() === fu.email)) users.push(structuredClone(fu))
+      })
+    if (!Array.isArray(d.adminInvitations))
+      d.adminInvitations = fresh.adminInvitations.filter((i) => !i.acceptedUserId || users.some((u) => u.id === i.acceptedUserId))
+    d.audit = (d.audit || []).map((a) => {
+      if (a.actorId !== undefined) return { category: 'operations', outcome: 'success', ...a }
+      const u = users.find((x) => x.name === a.actor)
+      return { category: 'operations', outcome: 'success', ...a, actorId: u?.id || null, actorRole: u?.role || 'system' }
+    })
+    if (!d.audit.some((a) => a.category !== 'operations')) d.audit.push(...fresh.audit.filter((a) => a.category !== 'operations'))
+    d.audit.sort((a, b) => new Date(b.at) - new Date(a.at))
+    d.notifications = d.notifications || []
+    if (!d.notifications.some((n) => n.to === 'super_admin')) d.notifications.push(...fresh.notifications.filter((n) => n.to === 'super_admin'))
+    d.emailOutbox = d.emailOutbox || []
+    if (!d.emailOutbox.some((m) => m.kind === 'admin_invite')) d.emailOutbox.push(...fresh.emailOutbox.filter((m) => m.kind === 'admin_invite'))
+    d.meta = { demoEmailOutage: false, ...d.meta }
   },
 }
 
@@ -169,7 +208,9 @@ export function homeFor(user) {
   if (!user) return '/login'
   if (user.role === 'student') return '/student'
   if (user.role === 'recruiter') return '/recruiter'
-  return '/admin'
+  if (user.role === 'super_admin') return '/super-admin'
+  if (user.role === 'admin') return '/admin'
+  return '/login'
 }
 
 // ---------- toasts ----------
@@ -183,7 +224,58 @@ function pushNote(d, to, title, body, link, kind = 'info') {
 }
 function audit(d, action, target, actor) {
   const u = getSessionUser()
-  d.audit.unshift({ id: uid('a'), at: now(), actor: actor || u?.name || 'System', action, target })
+  d.audit.unshift({
+    id: uid('a'),
+    at: now(),
+    actor: actor || u?.name || 'System',
+    actorId: actor ? null : u?.id || null,
+    actorRole: actor ? 'system' : u?.role || 'system',
+    action,
+    target,
+    category: 'operations',
+    outcome: 'success',
+  })
+}
+
+// ---------- super admin helpers ----------
+const ANON = { id: null, name: 'Unknown visitor', role: 'anonymous' }
+const isPrivileged = (u) => u?.role === 'admin' || u?.role === 'super_admin'
+function activeSuper() {
+  const u = getSessionUser()
+  return u?.role === 'super_admin' && u.status === 'active' ? u : null
+}
+/** Structured entry for admin-management and sign-in events. Never pass passwords, tokens or hashes. */
+function superAudit(d, code, action, { actor, target = '', targetId, targetKind, reason, outcome = 'success', details, category = 'admin_management' } = {}) {
+  const u = actor || getSessionUser()
+  const entry = { id: uid('a'), at: now(), actor: u?.name || 'System', actorId: u?.id ?? null, actorRole: u?.role || 'system', action, target, code, category, outcome }
+  if (targetId) Object.assign(entry, { targetId, targetKind: targetKind || 'user' })
+  if (reason) entry.reason = reason
+  if (details) entry.details = details
+  d.audit.unshift(entry)
+}
+const invTarget = (inv) => ({ targetId: inv.id, targetKind: 'admin_invitation' })
+/** Prototype stand-in for the email provider: "sent" means placed in the demo inbox, never a real email. */
+function deliverInvite(d, inv, link) {
+  const at = now()
+  inv.lastSentAt = at
+  inv.delivery = { attempts: (inv.delivery?.attempts || 0) + 1, lastAttemptAt: at }
+  if (d.meta?.demoEmailOutage) {
+    Object.assign(inv.delivery, { status: 'failed', lastErrorCode: 'SMTP_TIMEOUT' })
+    superAudit(d, 'admin.invitation_email_failed', 'Invitation email failed', { target: inv.email, ...invTarget(inv), outcome: 'failure', details: { errorCode: 'SMTP_TIMEOUT' } })
+    pushNote(d, 'super_admin', `Invitation email to ${inv.name} failed`, 'The email provider timed out. Retry from Invitations once delivery is working.', `/super-admin/invitations?open=${inv.id}`, 'email')
+    return false
+  }
+  inv.delivery.status = 'sent'
+  d.emailOutbox.unshift({ id: uid('mail'), to: inv.email, kind: 'admin_invite', subject: "You're invited to administer FairConnect at UOL", link, at, invitationId: inv.id })
+  superAudit(d, 'admin.invitation_email_sent', 'Invitation email sent', { target: inv.email, ...invTarget(inv), details: { channel: 'demo_inbox' } })
+  return true
+}
+function recordSignIn(userId, details) {
+  commit((d) => {
+    const u = d.users.find((x) => x.id === userId)
+    u.lastLoginAt = now()
+    if (isPrivileged(u)) superAudit(d, 'auth.login_succeeded', 'Signed in', { actor: u, category: 'auth', target: u.email, targetId: u.id, details })
+  })
 }
 const fail = (code, message, extra = {}) => ({ ok: false, code, message, ...extra })
 const normEmail = (email) => (email || '').trim().toLowerCase()
@@ -303,10 +395,19 @@ function requireRecruiterInteraction(d, interactionId) {
 export const actions = {
   login(email, password) {
     const user = state.users.find((u) => u.email.toLowerCase() === normEmail(email))
-    if (!user || user.password !== password) return fail('invalid', 'That email and password don\u2019t match an account.')
-    if (user.status === 'suspended') return fail('suspended', 'This account has been suspended by Career Services.')
+    if (!user || user.password !== password) {
+      if (isPrivileged(user))
+        commit((d) => superAudit(d, 'auth.login_failed', 'Sign-in failed (wrong password)', { actor: ANON, category: 'auth', outcome: 'failure', target: user.email, targetId: user.id }))
+      return fail('invalid', 'That email and password don\u2019t match an account.')
+    }
+    if (user.status === 'suspended') {
+      if (isPrivileged(user))
+        commit((d) => superAudit(d, 'auth.login_blocked_suspended', 'Sign-in blocked (account suspended)', { actor: user, category: 'auth', outcome: 'failure', target: user.email, targetId: user.id }))
+      return fail('suspended', user.role === 'admin' ? 'This administrator account has been suspended by the Super Admin.' : 'This account has been suspended by Career Services.')
+    }
     // Only reported after a correct password, so it can't be used to probe which emails exist.
     if (!isEmailVerified(user)) return fail('unverified', `Confirm your ${user.role === 'student' ? 'university ' : ''}email to sign in.`, { email: user.email })
+    recordSignIn(user.id)
     setSession(user.id)
     return { ok: true, user }
   },
@@ -314,10 +415,16 @@ export const actions = {
   loginAs(userId) {
     const user = state.users.find((u) => u.id === userId)
     if (!user) return null
-    if (isEmailVerified(user)) setSession(userId)
+    if (isEmailVerified(user)) {
+      recordSignIn(userId, { method: 'demo_switch' })
+      setSession(userId)
+    }
     return user
   },
   logout() {
+    const u = getSessionUser()
+    if (isPrivileged(u) && u.status === 'active')
+      commit((d) => superAudit(d, 'auth.logout', 'Signed out', { actor: u, category: 'auth', target: u.email, targetId: u.id }))
     setSession(null)
   },
 
@@ -737,11 +844,145 @@ export const actions = {
     return { ok: true }
   },
   setUserStatus(userId, status) {
+    // University Admins manage students and recruiters only; administrators are managed by the Super Admin.
+    const actor = getSessionUser()
+    const target = state.users.find((x) => x.id === userId)
+    if (actor?.role !== 'admin' || actor.status !== 'active') return fail('FORBIDDEN', 'Only University Admins can change user status.')
+    if (!target || (target.role !== 'student' && target.role !== 'recruiter')) return fail('FORBIDDEN', 'Administrators are managed by the Super Admin.')
     commit((d) => {
       const u = d.users.find((x) => x.id === userId)
       u.status = status
       audit(d, status === 'suspended' ? 'Suspended user' : 'Reactivated user', u.name)
     })
+    return { ok: true }
+  },
+
+  // ----- super admin (prototype: the backend re-checks every rule server-side) -----
+  inviteAdmin({ name, email, tokenHash, link }) {
+    const actor = activeSuper()
+    if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can invite administrators.')
+    const mail = normEmail(email)
+    const cleanName = (name || '').trim()
+    if (cleanName.length < 2 || cleanName.length > 80) return fail('VALIDATION_ERROR', 'Enter the full name (2\u201380 characters).', { field: 'name' })
+    if (!isAdminEmail(mail)) return fail('EMAIL_DOMAIN_NOT_ALLOWED', `Administrators must use a ${adminDomainsLabel} email.`, { field: 'email' })
+    if (state.users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.', { field: 'email' })
+    const open = state.adminInvitations.find((i) => i.email === mail && inviteStatus(i) === 'pending')
+    if (open) return fail('INVITATION_PENDING', 'An invitation to this email is already pending.', { invitationId: open.id })
+    return commit((d) => {
+      const at = now()
+      d.adminInvitations.forEach((i) => {
+        if (i.email === mail && i.status === 'pending') Object.assign(i, { status: 'expired', expiredAt: at })
+      })
+      const inv = {
+        id: uid('inv'), email: mail, name: cleanName, status: 'pending', tokenHash,
+        expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString(), invitedBy: actor.id, createdAt: at,
+        lastSentAt: null, resendCount: 0, resentAt: [], delivery: { status: 'pending', attempts: 0 },
+      }
+      d.adminInvitations.unshift(inv)
+      superAudit(d, 'admin.invited', 'Invited administrator', { target: `${cleanName} \u00b7 ${mail}`, ...invTarget(inv), details: { expiresAt: inv.expiresAt } })
+      const delivered = deliverInvite(d, inv, link)
+      return { ok: true, invitation: inv, delivered }
+    })
+  },
+  /** Issues a new token (the previous link stops working) and a fresh 72-hour expiry. */
+  resendAdminInvitation(id, { tokenHash, link }) {
+    if (!activeSuper()) return fail('FORBIDDEN', 'Only the Super Admin can resend invitations.')
+    const inv = state.adminInvitations.find((i) => i.id === id)
+    if (!inv) return fail('NOT_FOUND', 'Invitation not found.')
+    const st = inviteStatus(inv)
+    if (st === 'accepted') return fail('INVITATION_NOT_PENDING', 'This invitation was already accepted.')
+    if (st === 'revoked') return fail('INVITATION_NOT_PENDING', 'This invitation was revoked. Send a new invitation instead.')
+    if (state.users.some((u) => u.email.toLowerCase() === inv.email)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.')
+    const wait = resendCooldownLeft(inv)
+    if (wait > 0) return fail('RESEND_COOLDOWN', `Wait ${wait}s before resending.`, { retryIn: wait })
+    if (resendsToday(inv) >= INVITE_MAX_RESENDS_PER_DAY) return fail('RATE_LIMITED', `This invitation was resent ${INVITE_MAX_RESENDS_PER_DAY} times today. Try again tomorrow.`)
+    return commit((d) => {
+      const at = now()
+      const x = d.adminInvitations.find((i) => i.id === id)
+      Object.assign(x, { tokenHash, status: 'pending', expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString(), resendCount: (x.resendCount || 0) + 1, resentAt: [...(x.resentAt || []), at].slice(-10) })
+      delete x.expiredAt
+      superAudit(d, 'admin.invitation_resent', 'Resent invitation', { target: x.email, ...invTarget(x), details: { expiresAt: x.expiresAt, resendCount: x.resendCount } })
+      const delivered = deliverInvite(d, x, link)
+      return { ok: true, invitation: x, delivered }
+    })
+  },
+  revokeAdminInvitation(id, reason = '') {
+    const actor = activeSuper()
+    if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can revoke invitations.')
+    const inv = state.adminInvitations.find((i) => i.id === id)
+    if (!inv) return fail('NOT_FOUND', 'Invitation not found.')
+    if (inviteStatus(inv) !== 'pending') return fail('INVITATION_NOT_PENDING', 'Only pending invitations can be revoked.')
+    const why = reason.trim().slice(0, SUSPEND_REASON.max)
+    commit((d) => {
+      const x = d.adminInvitations.find((i) => i.id === id)
+      Object.assign(x, { status: 'revoked', revokedAt: now(), revokedBy: actor.id, revokeReason: why })
+      superAudit(d, 'admin.invitation_revoked', 'Revoked invitation', { target: x.email, ...invTarget(x), reason: why || undefined })
+    })
+    return { ok: true }
+  },
+  /** Public: what the invitation link points at. Only the holder of the raw token can reach these answers. */
+  inspectAdminInvitation(tokenHash) {
+    const inv = tokenHash && state.adminInvitations.find((i) => i.tokenHash === tokenHash)
+    if (!inv) return fail('INVITE_INVALID', 'This invitation link isn\u2019t valid.')
+    const st = inviteStatus(inv)
+    if (st === 'accepted') return fail('INVITE_ALREADY_ACCEPTED', 'This invitation has already been accepted.', { email: inv.email })
+    if (st === 'revoked') return fail('INVITE_REVOKED', 'This invitation was withdrawn.')
+    if (st === 'expired') return fail('INVITE_EXPIRED', 'This invitation has expired.')
+    const by = state.users.find((u) => u.id === inv.invitedBy)
+    return { ok: true, invitation: { name: inv.name, email: inv.email, expiresAt: inv.expiresAt, invitedByName: by?.name || 'The Super Admin' } }
+  },
+  /** Public: creates the University Admin account. The role is fixed here, never taken from input. No session is created. */
+  acceptAdminInvitation({ tokenHash, name, password }) {
+    const check = actions.inspectAdminInvitation(tokenHash)
+    if (!check.ok) return check
+    const cleanName = (name || '').trim()
+    if (cleanName.length < 2 || cleanName.length > 80) return fail('VALIDATION_ERROR', 'Enter your full name (2\u201380 characters).', { field: 'name' })
+    if ((password || '').length < ADMIN_PASSWORD_MIN) return fail('VALIDATION_ERROR', `Use at least ${ADMIN_PASSWORD_MIN} characters.`, { field: 'password' })
+    const mail = check.invitation.email
+    if (state.users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.')
+    commit((d) => {
+      const inv = d.adminInvitations.find((i) => i.tokenHash === tokenHash)
+      const at = now()
+      const user = { id: uid('u'), role: 'admin', name: cleanName, email: mail, password, status: 'active', emailVerified: true, emailVerifiedAt: at, createdAt: at, lastLoginAt: null, createdVia: 'admin_invitation', invitationId: inv.id }
+      d.users.push(user)
+      Object.assign(inv, { status: 'accepted', acceptedAt: at, acceptedUserId: user.id })
+      superAudit(d, 'admin.invitation_accepted', 'Accepted administrator invitation', { actor: user, target: mail, targetId: user.id, details: { invitationId: inv.id } })
+      pushNote(d, 'super_admin', `${cleanName} accepted their invitation`, 'They can now sign in as a University Admin.', `/super-admin/admins?open=${user.id}`, 'admin')
+    })
+    return { ok: true, email: mail }
+  },
+  /** Suspension ends access immediately: open sessions are signed out by the route guard (tokenVersion++ on the backend). */
+  suspendAdmin(userId, reason) {
+    const actor = activeSuper()
+    if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can suspend administrators.')
+    const target = state.users.find((u) => u.id === userId)
+    if (!target || target.role !== 'admin') return fail('NOT_FOUND', 'Administrator not found.')
+    if (target.id === actor.id) return fail('CANNOT_MODIFY_SELF', 'You can\u2019t change your own account status.')
+    if (target.status === 'suspended') return fail('INVALID_STATUS_TRANSITION', `${target.name} is already suspended.`)
+    const why = (reason || '').trim()
+    if (why.length < SUSPEND_REASON.min || why.length > SUSPEND_REASON.max) return fail('VALIDATION_ERROR', `Give a reason of ${SUSPEND_REASON.min}\u2013${SUSPEND_REASON.max} characters.`, { field: 'reason' })
+    commit((d) => {
+      const u = d.users.find((x) => x.id === userId)
+      const at = now()
+      Object.assign(u, { status: 'suspended', suspension: { reason: why, by: actor.id, at }, statusChangedAt: at, tokenVersion: (u.tokenVersion || 0) + 1 })
+      superAudit(d, 'admin.suspended', 'Suspended administrator', { target: `${u.name} \u00b7 ${u.email}`, targetId: u.id, reason: why })
+    })
+    return { ok: true }
+  },
+  reactivateAdmin(userId) {
+    const actor = activeSuper()
+    if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can reactivate administrators.')
+    const target = state.users.find((u) => u.id === userId)
+    if (!target || target.role !== 'admin') return fail('NOT_FOUND', 'Administrator not found.')
+    if (target.status !== 'suspended') return fail('INVALID_STATUS_TRANSITION', `${target.name} is not suspended.`)
+    commit((d) => {
+      const u = d.users.find((x) => x.id === userId)
+      u.status = 'active'
+      u.statusChangedAt = now()
+      delete u.suspension
+      superAudit(d, 'admin.reactivated', 'Reactivated administrator', { target: `${u.name} \u00b7 ${u.email}`, targetId: u.id })
+    })
+    return { ok: true }
   },
   adminCheckIn(fairId, studentId) {
     if (state.checkins.some((c) => c.fairId === fairId && c.studentId === studentId)) return
@@ -757,6 +998,19 @@ export const actions = {
   },
 
   // ----- demo -----
+  /** Demo control: make the simulated email provider fail so delivery-failure handling can be shown. */
+  setDemoEmailOutage(on) {
+    commit((d) => {
+      d.meta = { ...d.meta, demoEmailOutage: !!on }
+    })
+  },
+  /** Demo-only helper behind "Simulate expiry" on an invitation. */
+  demoExpireInvitation(id) {
+    commit((d) => {
+      const i = d.adminInvitations.find((x) => x.id === id)
+      if (i && i.status === 'pending') i.expiresAt = new Date(Date.now() - 60000).toISOString()
+    })
+  },
   resetDemo() {
     const user = getSessionUser()
     commit((d) => {

@@ -11,11 +11,14 @@
  * | resendVerification(email)        | POST /api/v1/auth/verify-email/resend   → 202 always   |
  * | verifyEmail(token)               | POST /api/v1/auth/verify-email          → 200, no session |
  * | adminResendVerification(id)      | POST /api/v1/admin/students/:id/resend-verification → 202 |
+ * | inspectInvite(token)             | POST /api/v1/auth/invites/inspect       → 200          |
+ * | acceptInvite({ token, ... })     | POST /api/v1/auth/invites/accept        → 201, no session |
  *
  * Only the demo adapter exists in this prototype. It is backed by the local store and simulates the
  * email provider with an in-app "demo inbox" (state.emailOutbox). No real email is sent.
  */
 import { actions } from '@/store/store'
+import { sha256Hex } from '@/lib/adminInvites'
 
 export const AUTH_MODE = 'demo'
 
@@ -39,6 +42,27 @@ export const registerRecruiter = (values) => demo(() => actions.registerRecruite
 export const resendVerification = (email) => demo(() => actions.resendVerification(email))
 export const verifyEmail = (token) => demo(() => actions.consumeEmailToken(token))
 export const adminResendVerification = (studentId) => demo(() => actions.adminResendVerification(studentId))
+
+// Administrator invitations: the raw token from the link is hashed before lookup, as the backend will.
+async function hashOrNull(token) {
+  return token ? sha256Hex(token) : null
+}
+export async function inspectInvite(token) {
+  await delay()
+  try {
+    return actions.inspectAdminInvitation(await hashOrNull(token))
+  } catch (e) {
+    return { ok: false, code: 'NETWORK', message: e?.message || 'Something went wrong. Try again.' }
+  }
+}
+export async function acceptInvite({ token, name, password }) {
+  await delay()
+  try {
+    return actions.acceptAdminInvitation({ tokenHash: await hashOrNull(token), name, password })
+  } catch (e) {
+    return { ok: false, code: 'NETWORK', message: e?.message || 'Something went wrong. Try again.' }
+  }
+}
 
 // ---------- resend cooldown (per email, per tab) ----------
 const COOLDOWN_KEY = 'fc-resend-at'
