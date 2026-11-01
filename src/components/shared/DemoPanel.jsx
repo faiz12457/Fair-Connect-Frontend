@@ -41,12 +41,12 @@ export default function DemoPanel() {
   return (
     <div className="fixed bottom-20 left-4 z-[70] lg:bottom-4">
       {open ? (
-        <div className="w-[320px] overflow-hidden rounded-2xl border border-navy-800 bg-navy-950 text-white shadow-pop">
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex max-h-[calc(100dvh-7rem)] w-[320px] flex-col overflow-hidden rounded-2xl border border-navy-800 bg-navy-950 text-white shadow-pop lg:max-h-[calc(100dvh-2rem)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold"><FlaskConical className="size-4 text-brand-400" /> Demo controls</div>
             <button aria-label="Close demo panel" onClick={() => setOpen(false)} className="grid size-7 place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"><X className="size-4" /></button>
           </div>
-          <div className="space-y-4 p-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
             <div>
               <div className="mb-2 text-[11px] font-semibold tracking-wider text-white/50 uppercase">Switch role (this tab)</div>
               <div className="space-y-1">
