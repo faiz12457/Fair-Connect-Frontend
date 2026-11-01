@@ -21,7 +21,7 @@ import {
   EmptyState,
   ProgressBar,
 } from "@/components/ui"
-import { CHART, axisProps, tooltipProps, useRecruiter } from "./common"
+import { useChartTheme, useRecruiter } from "./common"
 
 const REACHED = {
   reviewed: [
@@ -42,6 +42,7 @@ const REACHED = {
 }
 
 export default function Analytics() {
+  const { CHART, axisProps, tooltipProps } = useChartTheme()
   const { s, company, fair } = useRecruiter()
   const fairs = s.fairs.filter((f) =>
     s.interactions.some((i) => i.companyId === company.id && i.fairId === f.id),

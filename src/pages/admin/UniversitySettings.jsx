@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useFormik } from "formik"
 import { Plus, Save } from "lucide-react"
 import {
   PageHeader,
@@ -11,37 +11,37 @@ import {
 } from "@/components/ui"
 import { actions, toast } from "@/store/store"
 import { useAdmin } from "./common"
+import { domainSchema, normalizeDomain, universitySchema } from "@/lib/schemas"
+import { errorsOf, fieldError, inputProps, setterFor } from "@/lib/form"
 
 export default function UniversitySettings() {
   const { s } = useAdmin()
-  const [u, setU] = useState(s.university)
-  const [domain, setDomain] = useState("")
-  const [err, setErr] = useState("")
-  const set = (k) => (e) => setU({ ...u, [k]: e.target.value })
-  const addDomain = () => {
-    const d = domain.trim().toLowerCase().replace(/^@/, "")
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))
-      return setErr("Enter a domain like student.uol.edu.pk")
-    if (u.domains.includes(d)) return setErr("Already added.")
-    setU({ ...u, domains: [...u.domains, d] })
-    setDomain("")
-    setErr("")
-  }
-  const save = () => {
-    if (!u.name.trim() || !u.short.trim())
-      return toast({
-        title: "Name and short name are required",
-        tone: "warning",
-      })
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.contactEmail))
-      return toast({ title: "Enter a valid contact email", tone: "warning" })
-    if (!u.domains.length)
-      return toast({
-        title: "Add at least one student email domain",
-        tone: "warning",
-      })
-    actions.updateUniversity(u)
-    toast({ title: "Settings saved", tone: "success", duration: 2500 })
+  const formik = useFormik({
+    initialValues: s.university,
+    validationSchema: universitySchema,
+    onSubmit: (u) => {
+      actions.updateUniversity(u)
+      toast({ title: "Settings saved", tone: "success", duration: 2500 })
+    },
+  })
+  const u = formik.values
+  const errors = errorsOf(formik)
+  const { set, touch } = setterFor(formik)
+  // Separate tiny form for the "add domain" input; it feeds the main form's `domains` array.
+  const domainForm = useFormik({
+    initialValues: { domain: "" },
+    validationSchema: domainSchema(u.domains),
+    validateOnBlur: false,
+    onSubmit: ({ domain }, helpers) => {
+      formik.setFieldValue("domains", [...u.domains, normalizeDomain(domain)])
+      helpers.resetForm()
+    },
+  })
+  const save = async () => {
+    const e = await formik.validateForm()
+    if (Object.keys(e).length)
+      toast({ title: "Check the highlighted fields", tone: "warning" })
+    formik.submitForm()
   }
 
   return (
@@ -53,11 +53,11 @@ export default function UniversitySettings() {
       <Card>
         <CardHeader title="Profile" />
         <div className="grid gap-5 p-5 sm:grid-cols-2">
-          <Field label="University name" required>
-            <Input value={u.name} onChange={set("name")} />
+          <Field label="University name" required htmlFor="uni-name" error={errors.name}>
+            <Input {...inputProps(formik, "name", "uni-name")} />
           </Field>
-          <Field label="Short name" required>
-            <Input value={u.short} onChange={set("short")} />
+          <Field label="Short name" required htmlFor="uni-short" error={errors.short}>
+            <Input {...inputProps(formik, "short", "uni-short")} />
           </Field>
           <Field label="Campus" className="sm:col-span-2">
             <Input value={u.campus} onChange={set("campus")} />
@@ -65,12 +65,8 @@ export default function UniversitySettings() {
           <Field label="Career office">
             <Input value={u.careerOffice} onChange={set("careerOffice")} />
           </Field>
-          <Field label="Contact email" required>
-            <Input
-              type="email"
-              value={u.contactEmail}
-              onChange={set("contactEmail")}
-            />
+          <Field label="Contact email" required htmlFor="uni-email" error={errors.contactEmail}>
+            <Input {...inputProps(formik, "contactEmail", "uni-email")} type="email" />
           </Field>
         </div>
       </Card>
@@ -85,25 +81,28 @@ export default function UniversitySettings() {
               <Chip
                 key={d}
                 onRemove={() =>
-                  setU({ ...u, domains: u.domains.filter((x) => x !== d) })
+                  set("domains")(u.domains.filter((x) => x !== d))
                 }
               >
                 @{d}
               </Chip>
             ))}
           </div>
-          <Field error={err}>
+          <Field
+            htmlFor="new-domain"
+            error={fieldError(domainForm, "domain") || (typeof errors.domains === "string" ? errors.domains : undefined)}
+          >
             <div className="flex gap-2">
               <Input
-                value={domain}
-                onChange={(e) => (setDomain(e.target.value), setErr(""))}
+                {...inputProps(domainForm, "domain", "new-domain")}
+                onBlur={undefined}
                 onKeyDown={(e) =>
-                  e.key === "Enter" && (e.preventDefault(), addDomain())
+                  e.key === "Enter" && (e.preventDefault(), domainForm.submitForm())
                 }
                 placeholder="student.uol.edu.pk"
                 aria-label="New domain"
               />
-              <Button variant="secondary" icon={Plus} onClick={addDomain}>
+              <Button variant="secondary" icon={Plus} onClick={domainForm.submitForm}>
                 Add
               </Button>
             </div>
@@ -111,7 +110,7 @@ export default function UniversitySettings() {
         </div>
       </Card>
       <div className="flex justify-end">
-        <Button icon={Save} onClick={save}>
+        <Button icon={Save} onClick={save} disabled={formik.isSubmitting}>
           Save settings
         </Button>
       </div>

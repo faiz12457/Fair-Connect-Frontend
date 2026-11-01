@@ -15,27 +15,24 @@ import {
 } from "@/components/ui"
 import { actions, toast } from "@/store/store"
 import { useRecruiter } from "./common"
+import { useFormik } from "formik"
+import { inviteSchema } from "@/lib/schemas"
+import { fieldError, inputProps } from "@/lib/form"
 
 export default function Team() {
   const { s, user, company } = useRecruiter()
   const team = s.users.filter((u) => u.companyId === company.id)
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [email, setEmail] = useState("")
-  const [err, setErr] = useState("")
-  const invite = () => {
-    if (!name.trim()) return setErr("Enter a name.")
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      return setErr("Enter a valid work email.")
-    if (s.users.some((u) => u.email.toLowerCase() === email.toLowerCase()))
-      return setErr("Someone with this email already has an account.")
-    actions.inviteTeammate(name.trim(), email.trim())
-    toast({ title: `Invite sent to ${name.trim()}`, tone: "success" })
-    setOpen(false)
-    setName("")
-    setEmail("")
-    setErr("")
-  }
+  const formik = useFormik({
+    initialValues: { name: "", email: "" },
+    validationSchema: inviteSchema(s.users),
+    onSubmit: ({ name, email }, helpers) => {
+      actions.inviteTeammate(name.trim(), email.trim())
+      toast({ title: `Invite sent to ${name.trim()}`, tone: "success" })
+      setOpen(false)
+      helpers.resetForm()
+    },
+  })
   return (
     <div>
       <PageHeader
@@ -111,29 +108,25 @@ export default function Team() {
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button icon={Mail} onClick={invite}>
+            <Button icon={Mail} onClick={formik.submitForm} disabled={formik.isSubmitting}>
               Send invite
             </Button>
           </>
         }
       >
-        <div className="space-y-4">
-          <Field label="Full name">
-            <Input
-              value={name}
-              onChange={(e) => (setName(e.target.value), setErr(""))}
-            />
+        <form id="invite-form" onSubmit={formik.handleSubmit} noValidate className="space-y-4">
+          <Field label="Full name" htmlFor="invite-name" error={fieldError(formik, "name")}>
+            <Input {...inputProps(formik, "name", "invite-name")} />
           </Field>
-          <Field label="Work email" error={err}>
+          <Field label="Work email" htmlFor="invite-email" error={fieldError(formik, "email")}>
             <Input
+              {...inputProps(formik, "email", "invite-email")}
               type="email"
-              value={email}
-              onChange={(e) => (setEmail(e.target.value), setErr(""))}
               placeholder={`name@${company.website || "company.com"}`}
-              aria-invalid={!!err}
             />
           </Field>
-        </div>
+          <button type="submit" hidden />
+        </form>
       </Modal>
     </div>
   )

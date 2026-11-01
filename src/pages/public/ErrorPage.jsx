@@ -1,12 +1,16 @@
 import { Logo, Button } from '@/components/ui'
 import { useSession, homeFor } from '@/store/store'
+import ThemeToggle from '@/components/shared/ThemeToggle'
 
 export default function ErrorPage({ code = 404 }) {
   const { user } = useSession()
   const forbidden = code === 403
   return (
-    <div className="flex min-h-screen flex-col bg-surface-muted px-5 py-6">
-      <Logo />
+    <div className="flex min-h-screen flex-col bg-canvas px-5 py-6">
+      <div className="flex items-center justify-between gap-3">
+        <Logo />
+        <ThemeToggle />
+      </div>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <div className="text-[96px] leading-none font-extrabold tracking-tight text-brand-100 tabular">{code}</div>
         <h1 className="mt-4 text-2xl font-bold">{forbidden ? 'You don\u2019t have access to this page' : 'Page not found'}</h1>

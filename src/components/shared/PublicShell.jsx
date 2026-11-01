@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { Menu, X } from 'lucide-react'
 import { Logo, Button } from '@/components/ui'
 import { useSession, homeFor } from '@/store/store'
+import ThemeToggle from './ThemeToggle'
 
 const LINKS = [
   ['How it works', '#how'],
@@ -17,7 +18,7 @@ export function PublicNav() {
   return (
     <>
       <div className="bg-navy-950 px-4 py-2 text-center text-[13px] font-medium text-white/85">Bringing students and employers closer — one career fair at a time.</div>
-      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-5">
           <Logo />
           <nav className="hidden items-center gap-8 md:flex">
@@ -26,6 +27,7 @@ export function PublicNav() {
             ))}
           </nav>
           <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle />
             {user ? (
               <Button to={homeFor(user)}>Open dashboard</Button>
             ) : (
@@ -35,10 +37,13 @@ export function PublicNav() {
               </>
             )}
           </div>
-          <button className="grid size-10 place-items-center rounded-lg md:hidden" aria-label="Menu" onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+          <div className="flex items-center gap-1 md:hidden">
+            <ThemeToggle />
+            <button className="grid size-10 place-items-center rounded-lg text-ink-700" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+          </div>
         </div>
         {open && (
-          <div className="border-t border-line bg-white px-5 py-4 md:hidden">
+          <div className="border-t border-line bg-surface px-5 py-4 md:hidden">
             {LINKS.map(([l, h]) => (
               <a key={l} href={h} onClick={() => setOpen(false)} className="block py-2 text-[15px] font-medium text-ink-700">{l}</a>
             ))}
@@ -55,7 +60,7 @@ export function PublicNav() {
 
 export function PublicFooter() {
   return (
-    <footer id="about" className="bg-navy-950 text-white">
+    <footer id="about" className="bg-navy-950 text-white dark:border-t dark:border-line">
       <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-12 md:grid-cols-2">
         <div>
           <Logo dark />
@@ -77,7 +82,7 @@ export function PublicFooter() {
 
 export default function PublicShell() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-surface">
       <PublicNav />
       <main id="main"><Outlet /></main>
       <PublicFooter />

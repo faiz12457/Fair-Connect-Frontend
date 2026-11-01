@@ -27,6 +27,9 @@ import {
 import { actions, toast } from "@/store/store"
 import { timeAgo } from "@/lib/format"
 import { useRecruiter } from "./common"
+import { useFormik } from "formik"
+import { slotSchema } from "@/lib/schemas"
+import { fieldError, inputProps } from "@/lib/form"
 import ScheduleModal from "./ScheduleModal"
 
 const TONE = {
@@ -44,10 +47,6 @@ const LABEL = {
 
 export default function Interviews() {
   const { s, company, fair, stall } = useRecruiter()
-  const [time, setTime] = useState("13:00")
-  const [location, setLocation] = useState(
-    stall ? `Stall ${stall.number} · Interview desk` : "Interview desk",
-  )
   const [filter, setFilter] = useState("upcoming")
   const [modal, setModal] = useState(null)
   const slots = s.slots.filter(
@@ -71,17 +70,17 @@ export default function Interviews() {
   }
   const list = groups[filter]
 
-  const add = () => {
-    if (!/^\d{2}:\d{2}$/.test(time))
-      return toast({ title: "Pick a valid time", tone: "warning" })
-    if (slots.some((sl) => sl.time === time))
-      return toast({
-        title: `You already have a ${time} slot`,
-        tone: "warning",
-      })
-    actions.addSlot(fair.id, time, location.trim() || "Interview desk")
-    toast({ title: `Slot ${time} added`, tone: "success", duration: 2000 })
-  }
+  const slotForm = useFormik({
+    initialValues: {
+      time: "13:00",
+      location: stall ? `Stall ${stall.number} · Interview desk` : "Interview desk",
+    },
+    validationSchema: slotSchema(slots),
+    onSubmit: ({ time, location }) => {
+      actions.addSlot(fair.id, time, location.trim() || "Interview desk")
+      toast({ title: `Slot ${time} added`, tone: "success", duration: 2000 })
+    },
+  })
 
   return (
     <div>
@@ -215,23 +214,16 @@ export default function Interviews() {
             description={`${slots.filter((sl) => sl.interviewId).length} of ${slots.length} booked`}
           />
           <div className="grid grid-cols-[1fr_auto] gap-2 px-5 pt-4">
-            <Field label="Time">
-              <Input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
+            <Field label="Time" htmlFor="slot-time" error={fieldError(slotForm, "time")}>
+              <Input {...inputProps(slotForm, "time", "slot-time")} type="time" />
             </Field>
             <div className="flex items-end">
-              <Button icon={Plus} onClick={add}>
+              <Button icon={Plus} onClick={slotForm.submitForm}>
                 Add
               </Button>
             </div>
-            <Field label="Location" className="col-span-2">
-              <Input
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
+            <Field label="Location" className="col-span-2" htmlFor="slot-location">
+              <Input {...inputProps(slotForm, "location", "slot-location")} />
             </Field>
           </div>
           {slots.length === 0 ? (

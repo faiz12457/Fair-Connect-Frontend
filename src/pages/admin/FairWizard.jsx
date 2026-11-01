@@ -15,7 +15,11 @@ import {
 import { actions, toast } from "@/store/store"
 import { DEFAULT_WEIGHTS } from "@/lib/match"
 import { fmtDate } from "@/lib/format"
-import WeightsEditor, { weightTotal } from "./WeightsEditor"
+import { STALL_LIMITS } from "@/lib/stalls"
+import WeightsEditor from "./WeightsEditor"
+import { useFormik } from "formik"
+import { fairSchema, FAIR_STEP_FIELDS } from "@/lib/schemas"
+import { errorsOf, setterFor, submitSteps, validateStep } from "@/lib/form"
 
 const STEPS = [
   "Details",
@@ -29,7 +33,8 @@ const iso = (d) => (d ? new Date(`${d}T10:00:00`).toISOString() : "")
 export default function FairWizard() {
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({
+  const formik = useFormik({
+    initialValues: {
     name: "",
     date: "",
     startTime: "10:00",
@@ -43,63 +48,41 @@ export default function FairWizard() {
       allowCgpaHiding: true,
       shareLinks: true,
       retentionDays: 90,
-      requireVerification: true,
     },
     weights: { ...DEFAULT_WEIGHTS },
+    },
+    validationSchema: fairSchema,
+    onSubmit: (f) => {
+      const id = actions.createFair({
+        name: f.name.trim(),
+        date: new Date(`${f.date}T${f.startTime}:00`).toISOString(),
+        startTime: f.startTime,
+        endTime: f.endTime,
+        venue: f.venue.trim(),
+        description: f.description.trim(),
+        stallCount: Number(f.stallCount),
+        registrationOpen: iso(f.regOpen),
+        registrationClose: iso(f.regClose),
+        policy: f.policy,
+        weights: f.weights,
+      })
+      toast({
+        title: `${f.name.trim()} created`,
+        description: "Assign stalls next.",
+        tone: "success",
+      })
+      navigate(`/admin/fairs/${id}`)
+    },
   })
-  const [errors, setErrors] = useState({})
-  const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e })
-  const setPolicy = (k) => (v) =>
-    setF({ ...f, policy: { ...f.policy, [k]: v } })
+  const f = formik.values
+  const errors = errorsOf(formik)
+  const { set, touch } = setterFor(formik)
+  const setPolicy = (k) => (v) => formik.setFieldValue(`policy.${k}`, v)
 
-  const validate = (i) => {
-    const e = {}
-    if (i === 0) {
-      if (f.name.trim().length < 4) e.name = "Give the fair a name."
-      if (!f.date) e.date = "Pick a date."
-      else if (new Date(f.date) < new Date(new Date().toDateString()))
-        e.date = "The date must be in the future."
-      if (f.endTime <= f.startTime) e.endTime = "End time must be after start."
-      if (!f.venue.trim()) e.venue = "Enter a venue."
-      const n = Number(f.stallCount)
-      if (!(n >= 4 && n <= 60)) e.stallCount = "Between 4 and 60 stalls."
-    }
-    if (i === 1) {
-      if (!f.regOpen) e.regOpen = "Pick an opening date."
-      if (!f.regClose) e.regClose = "Pick a closing date."
-      if (f.regOpen && f.regClose && f.regClose < f.regOpen)
-        e.regClose = "Must be after the opening date."
-      if (f.regClose && f.date && f.regClose > f.date)
-        e.regClose = "Registration must close on or before the fair date."
-    }
-    if (i === 3 && weightTotal(f.weights) !== 100)
-      e.weights = `Weights must add up to 100 (currently ${weightTotal(f.weights)}).`
-    setErrors(e)
-    return Object.keys(e).length === 0
-  }
-  const next = () => validate(step) && setStep(step + 1)
-  const create = () => {
-    for (let i = 0; i < 4; i++) if (!validate(i)) return setStep(i)
-    const id = actions.createFair({
-      name: f.name.trim(),
-      date: new Date(`${f.date}T${f.startTime}:00`).toISOString(),
-      startTime: f.startTime,
-      endTime: f.endTime,
-      venue: f.venue.trim(),
-      description: f.description.trim(),
-      stallCount: Number(f.stallCount),
-      registrationOpen: iso(f.regOpen),
-      registrationClose: iso(f.regClose),
-      policy: f.policy,
-      weights: f.weights,
-    })
-    toast({
-      title: `${f.name.trim()} created`,
-      description: "Assign stalls next.",
-      tone: "success",
-    })
-    navigate(`/admin/fairs/${id}`)
-  }
+  const next = async () =>
+    (await validateStep(formik, FAIR_STEP_FIELDS[step])) && setStep(step + 1)
+  // Re-validate every step before creating; jumps to the first invalid step.
+  const create = () => submitSteps(formik, FAIR_STEP_FIELDS, setStep)
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -122,20 +105,25 @@ export default function FairWizard() {
             >
               <Input
                 value={f.name}
-                onChange={set("name")}
+                onChange={set("name")} onBlur={touch("name")}
                 placeholder="UOL Spring Career Fair"
               />
             </Field>
             <Field label="Date" error={errors.date} required>
-              <Input type="date" value={f.date} onChange={set("date")} />
+              <Input type="date" value={f.date} onChange={set("date")} onBlur={touch("date")} />
             </Field>
-            <Field label="Number of stalls" error={errors.stallCount} required>
+            <Field
+              label="Number of stalls"
+              error={errors.stallCount}
+              hint={`${STALL_LIMITS.min}–${STALL_LIMITS.max}. You can add more stall slots later.`}
+              required
+            >
               <Input
                 type="number"
-                min={4}
-                max={60}
+                min={STALL_LIMITS.min}
+                max={STALL_LIMITS.max}
                 value={f.stallCount}
-                onChange={set("stallCount")}
+                onChange={set("stallCount")} onBlur={touch("stallCount")}
               />
             </Field>
             <Field label="Starts" required>
@@ -146,7 +134,7 @@ export default function FairWizard() {
               />
             </Field>
             <Field label="Ends" error={errors.endTime} required>
-              <Input type="time" value={f.endTime} onChange={set("endTime")} />
+              <Input type="time" value={f.endTime} onChange={set("endTime")} onBlur={touch("endTime")} />
             </Field>
             <Field
               label="Venue"
@@ -154,7 +142,7 @@ export default function FairWizard() {
               required
               className="sm:col-span-2"
             >
-              <Input value={f.venue} onChange={set("venue")} />
+              <Input value={f.venue} onChange={set("venue")} onBlur={touch("venue")} />
             </Field>
             <Field
               label="Description"
@@ -172,13 +160,13 @@ export default function FairWizard() {
         {step === 1 && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Registration opens" error={errors.regOpen} required>
-              <Input type="date" value={f.regOpen} onChange={set("regOpen")} />
+              <Input type="date" value={f.regOpen} onChange={set("regOpen")} onBlur={touch("regOpen")} />
             </Field>
             <Field label="Registration closes" error={errors.regClose} required>
               <Input
                 type="date"
                 value={f.regClose}
-                onChange={set("regClose")}
+                onChange={set("regClose")} onBlur={touch("regClose")}
               />
             </Field>
             <Callout tone="brand" className="sm:col-span-2">
@@ -189,12 +177,6 @@ export default function FairWizard() {
         )}
         {step === 2 && (
           <div className="space-y-5">
-            <Switch
-              checked={f.policy.requireVerification}
-              onChange={setPolicy("requireVerification")}
-              label="Require verified profiles"
-              description="Only registrar-verified students can share at stalls."
-            />
             <Switch
               checked={f.policy.allowCgpaHiding}
               onChange={setPolicy("allowCgpaHiding")}
@@ -228,7 +210,7 @@ export default function FairWizard() {
           <div className="space-y-4">
             <WeightsEditor
               value={f.weights}
-              onChange={(w) => setF({ ...f, weights: w })}
+              onChange={set("weights")}
             />
             {errors.weights && (
               <p className="text-sm font-medium text-danger-600">
@@ -258,13 +240,11 @@ export default function FairWizard() {
               [
                 "Policy",
                 `${
-                  f.policy.requireVerification
-                    ? "Verified only"
-                    : "All students"
-                } · ${
                   f.policy.allowCgpaHiding
                     ? "CGPA hiding allowed"
                     : "CGPA always shown"
+                } · ${
+                  f.policy.shareLinks ? "Links shared" : "Links hidden"
                 } · ${f.policy.retentionDays}-day retention`,
               ],
               [

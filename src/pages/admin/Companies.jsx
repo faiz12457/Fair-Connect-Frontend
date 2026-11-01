@@ -27,6 +27,9 @@ import {
 import { actions, toast } from "@/store/store"
 import { fmtDate, timeAgo } from "@/lib/format"
 import { useAdmin } from "./common"
+import { useFormik } from "formik"
+import { rejectSchema } from "@/lib/schemas"
+import { fieldError, inputProps } from "@/lib/form"
 
 const TONE = { pending: "warning", approved: "success", rejected: "danger" }
 const REASONS = [
@@ -42,7 +45,6 @@ export default function Companies() {
   const [tab, setTab] = useState("pending")
   const [q, setQ] = useState("")
   const [rejecting, setRejecting] = useState(false)
-  const [reason, setReason] = useState("")
   const openId = params.get("open")
   const open = s.companies.find((c) => c.id === openId)
   const list = s.companies.filter(
@@ -51,7 +53,16 @@ export default function Companies() {
       (!q || c.name.toLowerCase().includes(q.toLowerCase())),
   )
   const count = (st) => s.companies.filter((c) => c.status === st).length
-  const close = () => (setParams({}), setRejecting(false), setReason(""))
+  const rejectForm = useFormik({
+    initialValues: { reason: "" },
+    validationSchema: rejectSchema,
+    onSubmit: ({ reason }) => {
+      actions.rejectCompany(open.id, reason.trim())
+      toast({ title: `${open.name} rejected`, tone: "info" })
+      close()
+    },
+  })
+  const close = () => (setParams({}), setRejecting(false), rejectForm.resetForm())
 
   const approve = (c) => {
     actions.approveCompany(c.id)
@@ -62,14 +73,6 @@ export default function Companies() {
     })
     close()
   }
-  const reject = (c) => {
-    if (reason.trim().length < 5)
-      return toast({ title: "Add a short reason", tone: "warning" })
-    actions.rejectCompany(c.id, reason.trim())
-    toast({ title: `${c.name} rejected`, tone: "info" })
-    close()
-  }
-
   return (
     <div>
       <PageHeader
@@ -229,11 +232,15 @@ export default function Companies() {
               )}
               {rejecting && (
                 <div className="space-y-3 rounded-xl border border-line p-4">
-                  <Field label="Reason (shared with the company)" required>
+                  <Field
+                    label="Reason (shared with the company)"
+                    required
+                    htmlFor="reject-reason"
+                    error={fieldError(rejectForm, "reason")}
+                  >
                     <Textarea
                       rows={3}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
+                      {...inputProps(rejectForm, "reason", "reject-reason")}
                       placeholder="Explain what is missing or why this registration was declined."
                     />
                   </Field>
@@ -242,7 +249,7 @@ export default function Companies() {
                       <button
                         key={r}
                         type="button"
-                        onClick={() => setReason(r)}
+                        onClick={() => rejectForm.setFieldValue("reason", r)}
                         className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-ink-600 hover:bg-line"
                       >
                         {r}
@@ -265,7 +272,8 @@ export default function Companies() {
                     <Button
                       variant="danger"
                       icon={X}
-                      onClick={() => reject(open)}
+                      onClick={rejectForm.submitForm}
+                      disabled={rejectForm.isSubmitting}
                     >
                       Reject company
                     </Button>

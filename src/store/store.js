@@ -2,10 +2,80 @@ import { useSyncExternalStore } from 'react'
 import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
 import { uid } from '@/lib/format'
+import {
+  DEFAULT_ZONES,
+  emptyQr,
+  NEW_ZONE,
+  STALL_LIMITS,
+  MAX_ZONES,
+  ZONE_LABEL_LIMITS,
+  defaultZoneFor,
+  makeStall,
+  nextStallNumbers,
+  nextZoneId,
+  normalizeZoneLabel,
+  stallRange,
+  zoneLabelTaken,
+  zonesFor,
+} from '@/lib/stalls'
 
 const KEY = 'fairconnect-demo-v1'
 const SESSION_KEY = 'fairconnect-session'
-const VERSION = 1
+const VERSION = 3
+
+// ---------- migrations ----------
+// Each step upgrades persisted demo data by one version. Steps are idempotent and chained,
+// so data saved by any older build loads without being discarded.
+const ACADEMIC_AUDIT = new Set(['Uploaded registrar records', 'Verified student', 'Flagged student', 'Ran registrar match'])
+const MIGRATIONS = {
+  // v1 → v2: zones become per-fair data (needed to add stall slots / new zones later).
+  1: (d) => {
+    d.fairs?.forEach((f) => {
+      if (!Array.isArray(f.zones) || !f.zones.length) f.zones = structuredClone(DEFAULT_ZONES)
+    })
+  },
+  // v2 → v3: academic verification removed; university email verification is the only requirement.
+  2: (d) => {
+    delete d.registrar
+    d.students?.forEach((st) => {
+      delete st.verification
+      delete st.verificationNote
+    })
+    d.fairs?.forEach((f) => {
+      if (f.policy) delete f.policy.requireVerification
+    })
+    const fallbackAt = d.meta?.seededAt || new Date().toISOString()
+    d.users?.forEach((u) => {
+      if (u.emailVerified === undefined) u.emailVerified = true
+      if (u.emailVerifiedAt === undefined) {
+        const st = u.studentId && d.students?.find((x) => x.id === u.studentId)
+        u.emailVerifiedAt = u.emailVerified ? st?.createdAt || fallbackAt : null
+      }
+    })
+    if (!Array.isArray(d.emailTokens)) d.emailTokens = []
+    if (!Array.isArray(d.emailOutbox)) d.emailOutbox = []
+    d.notifications = (d.notifications || [])
+      .map((n) => {
+        if (n.kind !== 'verify') return n
+        if (n.id === 'n1')
+          return { ...n, kind: 'account', title: 'University email verified', body: 'Your FairConnect account is active. Complete your profile before the fair.' }
+        return null // artefacts of the removed academic review process
+      })
+      .filter(Boolean)
+    d.audit = (d.audit || []).filter((a) => !ACADEMIC_AUDIT.has(a.action))
+  },
+}
+
+export function migrate(data) {
+  let v = Number(data?.version) || 0
+  if (v < 1 || v > VERSION) return null
+  while (v < VERSION) {
+    MIGRATIONS[v]?.(data)
+    v += 1
+    data.version = v
+  }
+  return data
+}
 
 // ---------- persistence + cross-tab sync ----------
 function load() {
@@ -13,14 +83,18 @@ function load() {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    return parsed.version === VERSION ? parsed : null
+    if (parsed.version === VERSION) return parsed
+    const upgraded = migrate(parsed)
+    if (upgraded) localStorage.setItem(KEY, JSON.stringify(upgraded))
+    return upgraded
   } catch {
     return null
   }
 }
 
-let state = load() || createSeed()
-if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(state))
+const loaded = load()
+let state = loaded || createSeed()
+if (!loaded) localStorage.setItem(KEY, JSON.stringify(state))
 
 const listeners = new Set()
 const notify = () => listeners.forEach((l) => l())
@@ -99,37 +173,64 @@ export function homeFor(user) {
 }
 
 // ---------- toasts ----------
-let toasts = []
-const toastListeners = new Set()
-export function toast(input) {
-  const t = typeof input === 'string' ? { title: input } : input
-  const id = uid('t')
-  toasts = [...toasts, { id, tone: 'default', ...t }]
-  toastListeners.forEach((l) => l())
-  setTimeout(() => dismissToast(id), t.duration || 5000)
-  return id
-}
-export function dismissToast(id) {
-  toasts = toasts.filter((t) => t.id !== id)
-  toastListeners.forEach((l) => l())
-}
-export function useToasts() {
-  return useSyncExternalStore(
-    (l) => (toastListeners.add(l), () => toastListeners.delete(l)),
-    () => toasts,
-  )
-}
+// Rendering lives in React Toastify; the adapter keeps the original toast() API for existing imports.
+export { toast } from '@/lib/toast'
 
 // ---------- helpers ----------
 const now = () => new Date().toISOString()
 function pushNote(d, to, title, body, link, kind = 'info') {
   d.notifications.unshift({ id: uid('n'), to, title, body, link, at: now(), read: false, kind })
 }
-function audit(d, action, target) {
+function audit(d, action, target, actor) {
   const u = getSessionUser()
-  d.audit.unshift({ id: uid('a'), at: now(), actor: u?.name || 'System', action, target })
+  d.audit.unshift({ id: uid('a'), at: now(), actor: actor || u?.name || 'System', action, target })
 }
 const fail = (code, message, extra = {}) => ({ ok: false, code, message, ...extra })
+const normEmail = (email) => (email || '').trim().toLowerCase()
+const normRoll = (roll) => (roll || '').trim().toUpperCase()
+
+/** Accounts created before email verification existed have no flag and count as verified. */
+export const isEmailVerified = (user) => !!user && user.emailVerified !== false
+export function userForStudent(s, studentId) {
+  return s.users.find((u) => u.studentId === studentId) || null
+}
+/** A student can share at stalls once their university email is verified, the account is active and onboarding is done. */
+export function isShareReady(s, student) {
+  if (!student) return false
+  const user = userForStudent(s, student.id)
+  return isEmailVerified(user) && user.status === 'active' && !!student.onboarded
+}
+
+// ---------- email verification (prototype stand-in for the backend ActionToken + email provider) ----------
+export const EMAIL_TOKEN_TTL_MS = 24 * 3600 * 1000
+export const RESEND_LIMIT_PER_HOUR = 3
+function randomToken() {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+function sendEmail(d, to, kind, extra = {}) {
+  const subject = kind === 'verify' ? 'Verify your FairConnect email' : 'You already have a FairConnect account'
+  const link = extra.link || (kind === 'verify' ? '' : '/login')
+  d.emailOutbox.unshift({ id: uid('mail'), to, kind, subject, link, at: now(), ...extra })
+}
+/** Supersedes earlier open links for the user, then issues a fresh 24 h token and "emails" it. */
+function issueVerifyToken(d, user, at = Date.now()) {
+  d.emailTokens.forEach((t) => {
+    if (t.userId === user.id && !t.usedAt && !t.supersededAt) t.supersededAt = new Date(at).toISOString()
+  })
+  const token = randomToken()
+  d.emailTokens.push({ token, userId: user.id, purpose: 'email_verify', createdAt: new Date(at).toISOString(), expiresAt: new Date(at + EMAIL_TOKEN_TTL_MS).toISOString(), usedAt: null, supersededAt: null })
+  sendEmail(d, user.email, 'verify', { link: `/verify-email?token=${token}`, token, userId: user.id })
+  return token
+}
+const issuesInLastHour = (s, userId) => s.emailTokens.filter((t) => t.userId === userId && Date.now() - new Date(t.createdAt).getTime() < 3600 * 1000).length
+/** Duplicate sign-ups never change the existing account: unverified → fresh link, verified → "account exists" email. */
+function handleExistingSignup(d, existing) {
+  if (existing.emailVerified === false) {
+    if (issuesInLastHour(d, existing.id) < RESEND_LIMIT_PER_HOUR) issueVerifyToken(d, existing)
+  } else sendEmail(d, existing.email, 'account_exists', { userId: existing.id })
+}
 
 export function stallFor(s, fairId, companyId) {
   return s.stalls.find((st) => st.fairId === fairId && st.companyId === companyId) || null
@@ -154,9 +255,9 @@ export function validateShare(companyId, fairId, code, s = state) {
   if (!user) return fail('signed_out', 'Sign in to share your profile.')
   if (user.role !== 'student') return fail('not_student', 'Only students can share a profile with a company.')
   const student = s.students.find((st) => st.id === user.studentId)
+  if (!isEmailVerified(user)) return fail('email_unverified', 'Confirm your university email before sharing your profile.', { email: user.email })
   if (fair.status !== 'live') return fail('not_live', fair.status === 'upcoming' ? 'The fair has not started yet.' : 'This fair has ended.')
-  if (fair.policy.requireVerification && student.verification !== 'verified')
-    return fail('unverified', 'Your academic record is still being verified by Career Services.')
+  if (!student?.onboarded) return fail('onboarding', 'Finish setting up your profile to share it with companies.')
   if (student.privacy.hiddenFairs.includes(fairId)) return fail('hidden', 'You have turned off profile visibility for this fair.')
   const existing = s.interactions.find((i) => i.studentId === student.id && i.companyId === companyId && i.fairId === fairId)
   if (existing) return fail('already', 'You already shared your profile with this company.', { interaction: existing })
@@ -201,59 +302,118 @@ function requireRecruiterInteraction(d, interactionId) {
 // ---------- actions ----------
 export const actions = {
   login(email, password) {
-    const user = state.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
+    const user = state.users.find((u) => u.email.toLowerCase() === normEmail(email))
     if (!user || user.password !== password) return fail('invalid', 'That email and password don\u2019t match an account.')
     if (user.status === 'suspended') return fail('suspended', 'This account has been suspended by Career Services.')
-    if (user.emailVerified === false) return fail('unverified', 'Please verify your email first.', { user })
+    // Only reported after a correct password, so it can't be used to probe which emails exist.
+    if (!isEmailVerified(user)) return fail('unverified', `Confirm your ${user.role === 'student' ? 'university ' : ''}email to sign in.`, { email: user.email })
     setSession(user.id)
     return { ok: true, user }
   },
+  /** Demo persona switch. Unverified accounts never get a session; the caller routes them to the inbox page. */
   loginAs(userId) {
-    setSession(userId)
-    return state.users.find((u) => u.id === userId)
+    const user = state.users.find((u) => u.id === userId)
+    if (!user) return null
+    if (isEmailVerified(user)) setSession(userId)
+    return user
   },
   logout() {
     setSession(null)
   },
 
+  /** Always answers generically for an allowed domain (no account enumeration). */
   registerStudent({ name, email, password, rollNo, department }) {
-    const domain = email.split('@')[1]?.toLowerCase()
+    const mail = normEmail(email)
+    const domain = mail.split('@')[1]
     if (!state.university.domains.includes(domain))
-      return fail('domain', `Use your university email (${state.university.domains.map((d) => '@' + d).join(' or ')}).`)
-    if (state.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) return fail('exists', 'An account with this email already exists.')
-    return commit((d) => {
+      return fail('domain', `Use your university email (${state.university.domains.map((d) => '@' + d).join(' or ')}). Personal emails aren\u2019t accepted.`)
+    const existing = state.users.find((u) => u.email.toLowerCase() === mail)
+    if (existing) {
+      commit((d) => handleExistingSignup(d, d.users.find((u) => u.id === existing.id)))
+      return { ok: true, email: mail }
+    }
+    const roll = normRoll(rollNo)
+    if (state.students.some((st) => normRoll(st.rollNo) === roll))
+      return fail('roll_taken', 'This roll number is already registered. Sign in, or contact Career Services.')
+    const [, term, yy] = roll.match(/-([FS])(\d{2})-/) || []
+    commit((d) => {
       const sid = uid('st')
+      const at = now()
       d.students.push({
-        id: sid, name, email, phone: '', rollNo, department, batch: 'Fall 2021', semester: 8, cgpa: 0,
+        id: sid, name: name.trim(), email: mail, phone: '', rollNo: roll, department,
+        batch: term ? `${term === 'F' ? 'Fall' : 'Spring'} 20${yy}` : 'Fall 2021', semester: 8, cgpa: 0,
         skills: [], fyp: { title: '', abstract: '', stack: [], supervisor: '' }, certifications: [],
         links: { github: '', linkedin: '', portfolio: '' }, resume: null, bio: '',
-        privacy: { showCgpa: true, showLinks: true, hiddenFairs: [] }, verification: 'pending', bookmarks: [],
-        tint: 'ai', onboarded: false, createdAt: now(),
+        privacy: { showCgpa: true, showLinks: true, hiddenFairs: [] }, bookmarks: [],
+        tint: 'ai', onboarded: false, createdAt: at,
       })
-      const user = { id: `u_${sid}`, role: 'student', name, email, password, status: 'active', studentId: sid, emailVerified: false }
+      const user = { id: `u_${sid}`, role: 'student', name: name.trim(), email: mail, password, status: 'active', studentId: sid, emailVerified: false, emailVerifiedAt: null, createdAt: at }
       d.users.push(user)
-      pushNote(d, 'admin', 'New student registration', `${name} (${rollNo}) is waiting for academic verification.`, '/admin/students', 'verify')
-      return { ok: true, user }
+      issueVerifyToken(d, user)
     })
+    return { ok: true, email: mail }
   },
   registerRecruiter({ companyName, industry, city, website, name, title, email, password }) {
-    if (state.users.some((u) => u.email.toLowerCase() === email.toLowerCase())) return fail('exists', 'An account with this email already exists.')
-    return commit((d) => {
+    const mail = normEmail(email)
+    const existing = state.users.find((u) => u.email.toLowerCase() === mail)
+    if (existing) {
+      commit((d) => handleExistingSignup(d, d.users.find((u) => u.id === existing.id)))
+      return { ok: true, email: mail }
+    }
+    commit((d) => {
       const cid = uid('co')
       d.companies.push({ id: cid, name: companyName, industry, city, website, color: '#2563EB', size: '—', about: '', status: 'pending', rejectReason: '', submittedAt: now(), perks: [] })
       d.fairs.filter((f) => f.status !== 'ended' && f.status !== 'archived').forEach((f) => f.companyIds.push(cid))
-      const user = { id: uid('u'), role: 'recruiter', name, title, email, password, status: 'active', companyId: cid, emailVerified: false }
+      const user = { id: uid('u'), role: 'recruiter', name, title, email: mail, password, status: 'active', companyId: cid, emailVerified: false, emailVerifiedAt: null, createdAt: now() }
       d.users.push(user)
       pushNote(d, 'admin', `${companyName} requested approval`, 'A new company registration is waiting for review.', '/admin/companies', 'company')
-      return { ok: true, user }
+      issueVerifyToken(d, user)
     })
+    return { ok: true, email: mail }
   },
-  verifyEmail(userId) {
+  /** Issues a fresh link for an unverified account (max 3 per hour). Always answers `{ ok: true }`. */
+  resendVerification(email) {
+    const user = state.users.find((u) => u.email.toLowerCase() === normEmail(email))
+    if (!user || isEmailVerified(user)) return { ok: true }
+    if (issuesInLastHour(state, user.id) >= RESEND_LIMIT_PER_HOUR) return { ok: true, throttled: true }
+    commit((d) => issueVerifyToken(d, d.users.find((u) => u.id === user.id)))
+    return { ok: true }
+  },
+  /** Career Services can resend the link. This proves email ownership only — it approves nothing. */
+  adminResendVerification(studentId) {
+    const user = userForStudent(state, studentId)
+    if (!user) return fail('not_found', 'Student not found.')
+    if (isEmailVerified(user)) return fail('ALREADY_VERIFIED', 'This student has already verified their email.')
     commit((d) => {
-      const u = d.users.find((x) => x.id === userId)
-      if (u) u.emailVerified = true
+      issueVerifyToken(d, d.users.find((u) => u.id === user.id))
+      audit(d, 'Resent verification email', user.email)
     })
-    setSession(userId)
+    return { ok: true, email: user.email }
+  },
+  /** Consumes a verification link. Never creates a session — the student signs in afterwards. */
+  consumeEmailToken(token) {
+    const t = token && state.emailTokens.find((x) => x.token === token)
+    const user = t && state.users.find((u) => u.id === t.userId)
+    if (!t || !user) return fail('TOKEN_INVALID', 'This link isn\u2019t valid.')
+    if (t.usedAt || isEmailVerified(user)) return fail('ALREADY_VERIFIED', 'Your email is already verified.', { email: user.email, role: user.role })
+    if (t.supersededAt) return fail('TOKEN_SUPERSEDED', 'A newer link was sent.', { email: user.email })
+    if (new Date(t.expiresAt).getTime() <= Date.now()) return fail('TOKEN_EXPIRED', 'This link has expired.', { email: user.email })
+    commit((d) => {
+      const at = now()
+      d.emailTokens.find((x) => x.token === token).usedAt = at
+      const u = d.users.find((x) => x.id === user.id)
+      u.emailVerified = true
+      u.emailVerifiedAt = at
+      audit(d, 'Email verified', u.email, u.name)
+    })
+    return { ok: true, email: user.email, role: user.role }
+  },
+  /** Demo-only helper behind "Simulate expired link". */
+  demoExpireToken(token) {
+    commit((d) => {
+      const t = d.emailTokens.find((x) => x.token === token)
+      if (t) t.expiresAt = new Date(Date.now() - 60000).toISOString()
+    })
   },
 
   // ----- student -----
@@ -464,56 +624,17 @@ export const actions = {
       audit(d, 'Rejected company', `${c.name} — ${reason}`)
     }, { type: 'company' })
   },
-  verifyStudent(id) {
-    commit((d) => {
-      const s = d.students.find((x) => x.id === id)
-      s.verification = 'verified'
-      s.verificationNote = ''
-      pushNote(d, `student:${id}`, 'Your profile is verified', 'Career Services matched your academic record.', '/student/profile', 'verify')
-      audit(d, 'Verified student', `${s.name} (${s.rollNo})`)
-    })
-  },
-  flagStudent(id, note) {
-    commit((d) => {
-      const s = d.students.find((x) => x.id === id)
-      s.verification = 'flagged'
-      s.verificationNote = note
-      pushNote(d, `student:${id}`, 'Verification needs attention', note, '/student/profile/edit', 'verify')
-      audit(d, 'Flagged student', s.name)
-    })
-  },
-  runRegistrarMatch() {
-    return commit((d) => {
-      let verified = 0
-      let flagged = 0
-      d.students.filter((s) => s.verification === 'pending').forEach((s) => {
-        const rec = d.registrar.find((r) => r.rollNo === s.rollNo)
-        if (!rec) return
-        if (Math.abs(rec.cgpa - s.cgpa) < 0.02 && rec.department === s.department) {
-          s.verification = 'verified'
-          verified++
-          pushNote(d, `student:${s.id}`, 'Your profile is verified', 'Career Services matched your academic record.', '/student/profile', 'verify')
-        } else {
-          s.verification = 'flagged'
-          s.verificationNote = `Profile CGPA (${s.cgpa}) differs from registrar record (${rec.cgpa}).`
-          flagged++
-        }
-      })
-      audit(d, 'Ran registrar match', `${verified} verified, ${flagged} flagged`)
-      return { verified, flagged }
-    })
-  },
   assignStall(fairId, number, companyId) {
     const conflict = companyId && state.stalls.find((s) => s.fairId === fairId && s.companyId === companyId && s.number !== number)
     return commit((d) => {
       if (conflict) {
         const old = d.stalls.find((s) => s.id === conflict.id)
         old.companyId = null
-        old.qr = { status: 'none', code: '', generatedAt: null }
+        old.qr = emptyQr()
       }
       const st = d.stalls.find((s) => s.fairId === fairId && s.number === number)
       st.companyId = companyId
-      st.qr = { status: 'none', code: '', generatedAt: null }
+      st.qr = emptyQr()
       const c = d.companies.find((x) => x.id === companyId)
       if (c) {
         pushNote(d, `company:${companyId}`, `Stall ${number} assigned`, 'Your stall QR will be available once Career Services generates it.', '/recruiter/qr', 'stall')
@@ -552,14 +673,56 @@ export const actions = {
     }, { type: 'fair', status })
   },
   createFair(data) {
+    const count = Math.min(STALL_LIMITS.max, Math.max(STALL_LIMITS.min, Number(data.stallCount) || 24))
     return commit((d) => {
       const id = uid('fair')
-      d.fairs.unshift({ ...data, id, status: 'upcoming', companyIds: d.companies.filter((c) => c.status === 'approved').map((c) => c.id), stallCount: data.stallCount || 24 })
-      for (let n = 1; n <= (data.stallCount || 24); n++)
-        d.stalls.push({ id: `${id}_s${n}`, fairId: id, number: n, zone: n <= 8 ? 'A' : n <= 16 ? 'B' : 'C', companyId: null, qr: { status: 'none', code: '', generatedAt: null } })
+      d.fairs.unshift({ ...data, id, status: 'upcoming', companyIds: d.companies.filter((c) => c.status === 'approved').map((c) => c.id), stallCount: count, zones: structuredClone(DEFAULT_ZONES) })
+      for (let n = 1; n <= count; n++) d.stalls.push(makeStall(id, n, defaultZoneFor(n)))
       audit(d, 'Created fair', data.name)
       return id
     })
+  },
+  /**
+   * Appends empty stalls to a fair. Existing stalls (assignments, QR codes, statuses) are never touched.
+   * `zone` is an existing zone id, or NEW_ZONE together with `newZoneLabel`.
+   */
+  addStallSlots(fairId, { count, zone, newZoneLabel } = {}) {
+    const fair = state.fairs.find((f) => f.id === fairId)
+    if (!fair) return fail('invalid', 'This fair no longer exists.')
+    if (fair.status === 'archived') return fail('read_only', 'This fair is archived \u2014 stalls and QR codes are read-only.')
+    const current = state.stalls.filter((st) => st.fairId === fairId).length
+    const remaining = STALL_LIMITS.max - current
+    const n = Number(count)
+    if (!Number.isInteger(n) || n < 1 || n > remaining)
+      return fail('quantity', remaining > 0 ? `This fair can have up to ${STALL_LIMITS.max} stalls \u2014 you can add ${remaining} more.` : `This fair has reached the ${STALL_LIMITS.max}-stall limit.`)
+    const zones = zonesFor(fair)
+    let label = ''
+    if (zone === NEW_ZONE) {
+      label = normalizeZoneLabel(newZoneLabel)
+      if (zones.length >= MAX_ZONES) return fail('zone', `A fair can have up to ${MAX_ZONES} zones.`)
+      if (label.length < ZONE_LABEL_LIMITS.min || label.length > ZONE_LABEL_LIMITS.max) return fail('zone', `Use ${ZONE_LABEL_LIMITS.min}\u2013${ZONE_LABEL_LIMITS.max} characters.`)
+      if (zoneLabelTaken(zones, label)) return fail('zone', 'A zone with this name already exists.')
+    } else if (!zones.some((z) => z.id === zone)) return fail('zone', 'Choose a zone for the new stalls.')
+
+    return commit((d) => {
+      const f = d.fairs.find((x) => x.id === fairId)
+      if (!Array.isArray(f.zones) || !f.zones.length) f.zones = structuredClone(DEFAULT_ZONES)
+      const fairStalls = d.stalls.filter((st) => st.fairId === fairId)
+      // Numbers are computed from the latest committed state, so they're always contiguous and unique.
+      const numbers = nextStallNumbers(fairStalls, n)
+      const ids = new Set(d.stalls.map((st) => st.id))
+      const taken = new Set(fairStalls.map((st) => st.number))
+      if (numbers.some((num) => taken.has(num) || ids.has(`${fairId}_s${num}`))) return fail('conflict', 'Stall numbers changed while you were editing. Try again.')
+      let target = f.zones.find((z) => z.id === zone)
+      if (zone === NEW_ZONE) {
+        target = { id: nextZoneId(f.zones), label }
+        f.zones.push(target)
+      }
+      numbers.forEach((num) => d.stalls.push(makeStall(fairId, num, target.id)))
+      f.stallCount = fairStalls.length + n
+      audit(d, 'Added stall slots', `${f.name} \u00b7 ${stallRange(numbers)} \u2192 Zone ${target.id}`)
+      return { ok: true, numbers, zone: { ...target }, created: zone === NEW_ZONE }
+    }, { type: 'stalls', fairId })
   },
   updateFair(fairId, patch) {
     commit((d) => Object.assign(d.fairs.find((f) => f.id === fairId), patch))
@@ -609,8 +772,8 @@ export const actions = {
     const stall = stallFor(state, fair.id, companyId)
     if (!stall || stall.qr.status !== 'active') return fail('no_qr', 'That company has no active stall QR.')
     const taken = new Set(state.interactions.filter((i) => i.fairId === fair.id && i.companyId === companyId).map((i) => i.studentId))
-    const pool = state.students.filter((s) => s.verification === 'verified' && !taken.has(s.id) && s.id !== 'st1' && !s.privacy.hiddenFairs.includes(fair.id))
-    if (!pool.length) return fail('empty', 'Every verified student has already visited this stall.')
+    const pool = state.students.filter((s) => isShareReady(state, s) && !taken.has(s.id) && s.id !== 'st1' && !s.privacy.hiddenFairs.includes(fair.id))
+    if (!pool.length) return fail('empty', 'Every eligible student has already visited this stall.')
     const student = pool[Math.floor(Math.random() * pool.length)]
     const ix = commit((d) => createInteraction(d, student.id, companyId, fair.id), { type: 'interaction', companyId, studentId: student.id })
     return { ok: true, interaction: ix, student }

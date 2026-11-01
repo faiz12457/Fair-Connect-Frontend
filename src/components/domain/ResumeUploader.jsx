@@ -58,7 +58,7 @@ export default function ResumeUploader({ existingSkills = [], onDone, compact })
       onDrop={(e) => (e.preventDefault(), e.dataTransfer.files[0] && start(e.dataTransfer.files[0]))}
       className={`flex flex-col items-center rounded-2xl border-2 border-dashed border-line bg-surface-muted/60 text-center ${compact ? 'p-5' : 'p-8'}`}
     >
-      <span className="grid size-12 place-items-center rounded-xl bg-white text-brand-600 shadow-card"><Upload className="size-5" /></span>
+      <span className="grid size-12 place-items-center rounded-xl bg-surface text-brand-600 shadow-card"><Upload className="size-5" /></span>
       <div className="mt-3 text-sm font-semibold text-ink-900">Drop your resume here</div>
       <div className="mt-0.5 text-[13px] text-ink-400">PDF or DOCX, up to 5 MB</div>
       <input ref={input} type="file" className="sr-only" accept=".pdf,.doc,.docx" onChange={(e) => e.target.files[0] && start(e.target.files[0])} />

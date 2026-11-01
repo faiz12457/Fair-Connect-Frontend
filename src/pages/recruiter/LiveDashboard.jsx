@@ -61,7 +61,7 @@ function Locked({ fair, stall, jobs }) {
         description="Students who scan your stall QR and confirm “Share My Profile” will appear here in real time, ranked by AI match score."
       />
       <section className="relative overflow-hidden rounded-[20px] bg-navy-950 p-6 text-white sm:p-8">
-        <div className="absolute -top-20 -right-10 size-64 rounded-full bg-brand-600/25 blur-3xl" />
+        <div className="absolute -top-20 -right-10 size-64 rounded-full bg-primary/25 blur-3xl" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
           <span className="grid size-16 place-items-center rounded-2xl bg-navy-800">
             <Lock className="size-7" strokeWidth={1.75} />
@@ -460,14 +460,8 @@ export default function LiveDashboard() {
                             <span className="min-w-0">
                               <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink-900">
                                 {student.name}
-                                {student.verification === "verified" && (
-                                  <BadgeCheck
-                                    className="size-3.5 shrink-0 text-success-600"
-                                    aria-label="Verified"
-                                  />
-                                )}
                                 {ix.status === "pending" && (
-                                  <span className="rounded bg-brand-600 px-1 text-[10px] font-bold text-white">
+                                  <span className="rounded bg-primary px-1 text-[10px] font-bold text-white">
                                     NEW
                                   </span>
                                 )}

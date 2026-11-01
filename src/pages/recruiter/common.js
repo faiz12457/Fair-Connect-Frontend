@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useStore, useSession, currentFair, stallFor } from "@/store/store"
+import { chartTheme } from "@/lib/theme"
 
 /** Shared recruiter context. Interactions are always scoped to the signed-in company. */
 export function useRecruiter() {
@@ -32,27 +33,9 @@ export const CGPA_BANDS = [
   ["3.5+", 3.5, 5],
 ]
 
-export const CHART = {
-  brand: "#2563eb",
-  brandLight: "#93b4fb",
-  ai: "#7c3aed",
-  success: "#16a34a",
-  warning: "#d97706",
-  navy: "#0f1f45",
-  grid: "#e5eaf2",
-  ink: "#94a3b8",
-}
-export const axisProps = {
-  tick: { fill: "#94a3b8", fontSize: 12 },
-  axisLine: false,
-  tickLine: false,
-}
-export const tooltipProps = {
-  contentStyle: {
-    borderRadius: 12,
-    border: "1px solid #e5eaf2",
-    fontSize: 13,
-    boxShadow: "0 12px 40px -12px rgb(15 31 69 / 0.18)",
-  },
-  cursor: { fill: "#f4f7fc" },
-}
+// Static light-theme chart values kept for compatibility; chart pages use useChartTheme() instead.
+const LIGHT_CHART = chartTheme("light")
+export const CHART = LIGHT_CHART.CHART
+export const axisProps = LIGHT_CHART.axisProps
+export const tooltipProps = LIGHT_CHART.tooltipProps
+export { useChartTheme } from "@/lib/theme"

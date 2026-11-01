@@ -11,6 +11,7 @@ import {
 } from "@/components/ui"
 import { useSession, useStore, actions } from "@/store/store"
 import { fmtDate, cx } from "@/lib/format"
+import ThemeToggle from "@/components/shared/ThemeToggle"
 
 /** R01 — shown for every recruiter route until Career Services approves the company. */
 export default function Pending() {
@@ -25,9 +26,11 @@ export default function Pending() {
     ["Stall assignment & QR", false],
   ]
   return (
-    <div className="flex min-h-screen flex-col bg-surface-muted px-5 py-6">
-      <div className="flex items-center justify-between">
+    <div className="flex min-h-screen flex-col bg-canvas px-5 py-6">
+      <div className="flex items-center justify-between gap-3">
         <Logo to="/recruiter" />
+        <div className="flex items-center gap-2">
+        <ThemeToggle />
         <Button
           variant="ghost"
           size="sm"
@@ -36,6 +39,7 @@ export default function Pending() {
         >
           Sign out
         </Button>
+        </div>
       </div>
       <div className="flex flex-1 items-center justify-center py-10">
         <Card className="w-full max-w-lg p-6 sm:p-8">
@@ -84,10 +88,10 @@ export default function Pending() {
                     className={cx(
                       "grid size-6 place-items-center rounded-full text-xs font-bold",
                       done
-                        ? "bg-success-600 text-white"
+                        ? "bg-success-solid text-white"
                         : i === 2
-                          ? "bg-white text-warning-700 ring-2 ring-warning-600"
-                          : "bg-white text-ink-400 ring-1 ring-line",
+                          ? "bg-surface text-warning-700 ring-2 ring-warning-600"
+                          : "bg-surface text-ink-400 ring-1 ring-line",
                     )}
                   >
                     {done ? (

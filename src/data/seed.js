@@ -1,4 +1,5 @@
 import { DEFAULT_WEIGHTS, scoreStudentForJob, bestJobMatch } from '@/lib/match'
+import { DEFAULT_ZONES, defaultZoneFor } from '@/lib/stalls'
 
 // All people, companies and scores below are illustrative demo data — not real hiring data.
 
@@ -166,7 +167,6 @@ export function createSeed() {
     resume: { fileName: 'Ayesha_Rehman_CV.pdf', uploadedAt: new Date(now.getTime() - 5 * 86400000).toISOString(), size: '184 KB' },
     bio: 'Final-year CS student who enjoys backend systems and turning messy hospital data into calmer queues.',
     privacy: { showCgpa: true, showLinks: true, hiddenFairs: [] },
-    verification: 'verified',
     bookmarks: ['arb', 'sys'],
     tint: 'brand',
     onboarded: true,
@@ -198,22 +198,17 @@ export function createSeed() {
       resume: r() > 0.15 ? { fileName: `${name.replace(' ', '_')}_CV.pdf`, uploadedAt: now.toISOString(), size: `${120 + Math.floor(r() * 200)} KB` } : null,
       bio: '',
       privacy: { showCgpa: r() > 0.25, showLinks: true, hiddenFairs: [] },
-      verification: i === 3 || i === 17 || i === 29 ? 'pending' : i === 11 ? 'flagged' : 'verified',
-      verificationNote: i === 11 ? 'CGPA on profile (3.61) differs from registrar record (3.16).' : '',
       bookmarks: [],
       tint: TINTS[i % 4],
       onboarded: true,
       createdAt: now.toISOString(),
     })
   })
-  // Registrar records uploaded later (A06) — flagged one mismatches
-  const registrar = students.map((s) => ({ rollNo: s.rollNo, name: s.name, cgpa: s.id === 'st13' ? 3.16 : s.cgpa, department: s.department }))
-  students.find((s) => s.id === 'st13').cgpa = 3.61
 
   const users = [
     { id: 'u_admin', role: 'admin', name: 'Sana Tariq', title: 'Career Services Officer', email: 'sana.tariq@uol.edu.pk', password: 'demo1234', status: 'active' },
     { id: 'u_admin2', role: 'admin', name: 'Imran Shafiq', title: 'Industry Linkages Manager', email: 'imran.shafiq@uol.edu.pk', password: 'demo1234', status: 'active' },
-    ...students.map((s) => ({ id: `u_${s.id}`, role: 'student', name: s.name, email: s.email, password: 'demo1234', status: 'active', studentId: s.id })),
+    ...students.map((s) => ({ id: `u_${s.id}`, role: 'student', name: s.name, email: s.email, password: 'demo1234', status: 'active', studentId: s.id, emailVerified: true, emailVerifiedAt: s.createdAt })),
     { id: 'u_usman', role: 'recruiter', name: 'Usman Khalid', title: 'HR Lead', email: 'usman.khalid@arbisoft.com', password: 'demo1234', status: 'active', companyId: 'arb' },
     { id: 'u_arb2', role: 'recruiter', name: 'Mehreen Aziz', title: 'Engineering Manager', email: 'mehreen.aziz@arbisoft.com', password: 'demo1234', status: 'active', companyId: 'arb' },
     { id: 'u_bilal', role: 'recruiter', name: 'Bilal Siddiqui', title: 'Talent Partner', email: 'bilal@venturedive.com', password: 'demo1234', status: 'active', companyId: 'vd' },
@@ -234,10 +229,11 @@ export function createSeed() {
       status: 'upcoming',
       registrationOpen: new Date(now.getTime() - 14 * 86400000).toISOString(),
       registrationClose: new Date(fairDate.getTime() - 2 * 86400000).toISOString(),
-      policy: { allowCgpaHiding: true, shareLinks: true, retentionDays: 90, requireVerification: true },
+      policy: { allowCgpaHiding: true, shareLinks: true, retentionDays: 90 },
       weights: { ...DEFAULT_WEIGHTS },
       companyIds: companies.map((c) => c.id),
       stallCount: 24,
+      zones: DEFAULT_ZONES.map((z) => ({ ...z })),
       description: 'The flagship annual career fair connecting final-year students with 60+ employers across software, telecom, fintech and consulting.',
     },
     {
@@ -250,10 +246,11 @@ export function createSeed() {
       status: 'ended',
       registrationOpen: new Date(pastDate.getTime() - 20 * 86400000).toISOString(),
       registrationClose: new Date(pastDate.getTime() - 2 * 86400000).toISOString(),
-      policy: { allowCgpaHiding: true, shareLinks: true, retentionDays: 90, requireVerification: true },
+      policy: { allowCgpaHiding: true, shareLinks: true, retentionDays: 90 },
       weights: { ...DEFAULT_WEIGHTS },
       companyIds: companies.filter((c) => c.status === 'approved').map((c) => c.id),
       stallCount: 24,
+      zones: DEFAULT_ZONES.map((z) => ({ ...z })),
       description: 'Last year\u2019s fair. Figures shown are illustrative.',
       // Proposal-level aggregate figures for the historical fair (illustrative)
       totals: { students: 847, companies: 63, interactions: 4291, shortlisted: 1180, interviews: 312, offers: 74 },
@@ -271,7 +268,7 @@ export function createSeed() {
         id: `${fair.id}_s${n}`,
         fairId: fair.id,
         number: n,
-        zone: n <= 8 ? 'A' : n <= 16 ? 'B' : 'C',
+        zone: defaultZoneFor(n),
         companyId,
         qr: active
           ? { status: 'active', code: `${companyId.toUpperCase().slice(0, 3)}-${n}-${fair.id.slice(-2)}${Math.floor(r() * 90 + 10)}`, generatedAt: new Date(now.getTime() - 3 * 86400000).toISOString() }
@@ -320,7 +317,7 @@ export function createSeed() {
   }
 
   const notifications = [
-    { id: 'n1', to: 'student:st1', title: 'Your profile is verified', body: 'The Career Services office matched your academic record. Recruiters will see a Verified badge.', link: '/student/profile', at: new Date(now.getTime() - 2 * 86400000).toISOString(), read: false, kind: 'verify' },
+    { id: 'n1', to: 'student:st1', title: 'University email verified', body: 'Your FairConnect account is active. Complete your profile before the fair.', link: '/student/profile', at: new Date(now.getTime() - 2 * 86400000).toISOString(), read: false, kind: 'account' },
     { id: 'n2', to: 'student:st1', title: `${fairs[0].name} is in 6 days`, body: 'Check which companies you may want to visit and note their stall numbers.', link: '/student/suggestions', at: new Date(now.getTime() - 86400000).toISOString(), read: false, kind: 'fair' },
     { id: 'n3', to: 'company:arb', title: 'Stall 14 assigned', body: 'Your stall QR has been generated. Print the poster before fair day.', link: '/recruiter/qr', at: new Date(now.getTime() - 3 * 86400000).toISOString(), read: false, kind: 'stall' },
     { id: 'n4', to: 'admin', title: 'VentureDive requested approval', body: 'A new company registration is waiting for review.', link: '/admin/companies', at: new Date(now.getTime() - 2 * 86400000).toISOString(), read: false, kind: 'company' },
@@ -332,12 +329,35 @@ export function createSeed() {
   const audit = [
     { id: 'a1', at: new Date(now.getTime() - 3 * 86400000).toISOString(), actor: 'Sana Tariq', action: 'Generated stall QR', target: 'Arbisoft · Stall 14' },
     { id: 'a2', at: new Date(now.getTime() - 4 * 86400000).toISOString(), actor: 'Sana Tariq', action: 'Assigned stall', target: 'Arbisoft → Stall 14' },
-    { id: 'a3', at: new Date(now.getTime() - 6 * 86400000).toISOString(), actor: 'Imran Shafiq', action: 'Uploaded registrar records', target: `${students.length} rows` },
     { id: 'a4', at: new Date(now.getTime() - 14 * 86400000).toISOString(), actor: 'Sana Tariq', action: 'Created fair', target: fairs[0].name },
   ]
 
+  // Two students who registered but haven't confirmed their university email yet.
+  // Appended last so the seeded random sequence (and all historical data above) stays unchanged.
+  const emailTokens = []
+  const emailOutbox = []
+  const pendingSignups = [
+    { id: 'st41', name: 'Zara Imtiaz', department: 'BSSE', rollNo: 'BSSE-F22-204', registeredAgo: 25 * 60000, tokenAgo: 25 * 60000, token: 'demo-link-zara' },
+    { id: 'st42', name: 'Omer Siddiq', department: 'BSAI', rollNo: 'BSAI-F22-131', registeredAgo: 3 * 86400000, tokenAgo: 3 * 86400000, token: 'demo-link-omer' },
+  ]
+  pendingSignups.forEach((p) => {
+    const createdAt = new Date(now.getTime() - p.registeredAgo).toISOString()
+    const email = `${slug(p.name)}@student.uol.edu.pk`
+    students.push({
+      id: p.id, name: p.name, email, phone: '', rollNo: p.rollNo, department: p.department, batch: 'Fall 2022', semester: 7, cgpa: 0,
+      skills: [], fyp: { title: '', abstract: '', stack: [], supervisor: '' }, certifications: [],
+      links: { github: '', linkedin: '', portfolio: '' }, resume: null, bio: '',
+      privacy: { showCgpa: true, showLinks: true, hiddenFairs: [] }, bookmarks: [],
+      tint: 'ai', onboarded: false, createdAt,
+    })
+    users.push({ id: `u_${p.id}`, role: 'student', name: p.name, email, password: 'demo1234', status: 'active', studentId: p.id, emailVerified: false, emailVerifiedAt: null, createdAt })
+    const issued = now.getTime() - p.tokenAgo
+    emailTokens.push({ token: p.token, userId: `u_${p.id}`, purpose: 'email_verify', createdAt: new Date(issued).toISOString(), expiresAt: new Date(issued + 24 * 3600 * 1000).toISOString(), usedAt: null, supersededAt: null })
+    emailOutbox.push({ id: `mail_${p.id}`, to: email, kind: 'verify', subject: 'Verify your FairConnect email', link: `/verify-email?token=${p.token}`, token: p.token, userId: `u_${p.id}`, at: new Date(issued).toISOString() })
+  })
+
   return {
-    version: 1,
+    version: 3,
     university,
     users,
     students,
@@ -350,7 +370,8 @@ export function createSeed() {
     interviews: [],
     notifications,
     checkins,
-    registrar,
+    emailTokens,
+    emailOutbox,
     audit,
     meta: { seededAt: now.toISOString() },
   }

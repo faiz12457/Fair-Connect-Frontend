@@ -4,6 +4,9 @@ import { motion, AnimatePresence } from 'motion/react'
 import { Search, Keyboard, CircleCheck, CameraOff, CalendarDays, ScanLine, ChevronUp } from 'lucide-react'
 import { Button, Input, CompanyLogo, Card, EmptyState, Callout } from '@/components/ui'
 import { useStudent } from './common'
+import { useFormik } from 'formik'
+import { stallCodeSchema } from '@/lib/schemas'
+import { fieldError, inputProps } from '@/lib/form'
 import { stallPath } from '@/lib/qr'
 import { fmtDate, cx } from '@/lib/format'
 
@@ -12,10 +15,20 @@ export default function Scan() {
   const navigate = useNavigate()
   const [sheet, setSheet] = useState(false)
   const [q, setQ] = useState('')
-  const [code, setCode] = useState('')
-  const [codeErr, setCodeErr] = useState('')
   const [detected, setDetected] = useState(null)
   const [denied, setDenied] = useState(false)
+  const codeForm = useFormik({
+    initialValues: { code: '' },
+    validationSchema: stallCodeSchema,
+    validateOnBlur: false,
+    onSubmit: ({ code }, helpers) => {
+      const st = s.stalls.find((x) => x.fairId === fair.id && x.qr.code && x.qr.code.toLowerCase() === code.trim().toLowerCase())
+      if (!st) return helpers.setFieldError('code', 'No active stall matches that code. Check the code under the QR on the poster.')
+      if (st.qr.status !== 'active') return helpers.setFieldError('code', 'That stall QR has been revoked.')
+      go({ ...st, company: s.companies.find((c) => c.id === st.companyId) })
+    },
+  })
+  const codeErr = fieldError(codeForm, 'code')
 
   if (fair.status !== 'live')
     return (
@@ -38,16 +51,9 @@ export default function Scan() {
     setDetected(st)
     setTimeout(() => navigate(stallPath(st.companyId, fair.id, st.qr.code)), 900)
   }
-  const submitCode = (e) => {
-    e.preventDefault()
-    const st = s.stalls.find((x) => x.fairId === fair.id && x.qr.code && x.qr.code.toLowerCase() === code.trim().toLowerCase())
-    if (!st) return setCodeErr('No active stall matches that code. Check the code under the QR on the poster.')
-    if (st.qr.status !== 'active') return setCodeErr('That stall QR has been revoked.')
-    go({ ...st, company: s.companies.find((c) => c.id === st.companyId) })
-  }
 
   return (
-    <div className="relative min-h-[calc(100dvh-56px-72px)] overflow-hidden bg-navy-950 lg:min-h-0 lg:rounded-[20px]">
+    <div className="relative min-h-[calc(100dvh-56px-72px)] overflow-hidden bg-navy-950 lg:min-h-0 lg:rounded-[20px] dark:lg:ring-1 dark:lg:ring-white/8">
       <div className="flex flex-col items-center px-6 pt-10 pb-40 lg:pb-10">
         <div className="relative size-[264px]">
           {denied ? (
@@ -89,7 +95,7 @@ export default function Scan() {
       </div>
 
       {/* bottom sheet trigger (mobile) */}
-      <button onClick={() => setSheet(true)} className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-5 pt-3 pb-6 text-left lg:hidden">
+      <button onClick={() => setSheet(true)} className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-surface-raised px-5 pt-3 pb-6 text-left lg:hidden">
         <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line" />
         <span className="flex items-center justify-between">
           <span><span className="block text-[15px] font-semibold text-ink-900">Can't scan? Pick the stall</span><span className="text-[13px] text-ink-400">Or enter the code printed under the QR</span></span>
@@ -100,8 +106,8 @@ export default function Scan() {
       <AnimatePresence>
         {sheet && (
           <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-navy-950/60" onClick={() => setSheet(false)} />
-            <motion.div role="dialog" aria-label="Pick a stall" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.22, ease: 'easeOut' }} className="relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-t-3xl bg-white lg:rounded-3xl">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-scrim" onClick={() => setSheet(false)} />
+            <motion.div role="dialog" aria-label="Pick a stall" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.22, ease: 'easeOut' }} className="relative flex max-h-[80vh] w-full max-w-lg flex-col rounded-t-3xl bg-surface-raised lg:rounded-3xl">
               <div className="border-b border-line px-5 pt-3 pb-4">
                 <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line lg:hidden" />
                 <div className="text-[15px] font-semibold text-ink-900">Pick the stall you're standing at</div>
@@ -120,13 +126,13 @@ export default function Scan() {
                 ))}
                 {!stalls.length && <li className="px-3 py-8 text-center text-sm text-ink-400">No live stalls match “{q}”.</li>}
               </ul>
-              <form onSubmit={submitCode} className="border-t border-line p-4">
-                <label className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-900"><Keyboard className="size-4 text-ink-400" /> Enter code</label>
+              <form onSubmit={codeForm.handleSubmit} noValidate className="border-t border-line p-4">
+                <label htmlFor="stall-code" className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-900"><Keyboard className="size-4 text-ink-400" /> Enter code</label>
                 <div className="flex gap-2">
-                  <Input value={code} onChange={(e) => (setCode(e.target.value), setCodeErr(''))} placeholder="e.g. ARB-14-2571" className="font-mono uppercase" aria-invalid={!!codeErr} />
+                  <Input {...inputProps(codeForm, 'code', 'stall-code')} onBlur={undefined} placeholder="e.g. ARB-14-2571" className="font-mono uppercase" />
                   <Button type="submit">Go</Button>
                 </div>
-                {codeErr && <Callout tone="danger" className="mt-2">{codeErr}</Callout>}
+                {codeErr && <Callout tone="danger" className="mt-2"><span id="stall-code-error">{codeErr}</span></Callout>}
               </form>
             </motion.div>
           </div>

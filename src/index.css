@@ -1,7 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap');
 @import 'tailwindcss';
 
-@theme {
+/* Rare explicit dark-only tweaks; almost everything themes through the semantic tokens below. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* `static` keeps every token emitted so the html.dark overrides always have a variable to replace. */
+@theme static {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -43,6 +47,23 @@
   --color-line: #e5eaf2;
   --color-surface-muted: #f4f7fc;
 
+  /* Semantic surfaces (light values equal the colours used before dark mode existed). */
+  --color-canvas: #f4f7fc;          /* app background behind cards */
+  --color-surface: #ffffff;         /* cards, sidebar, header, inputs, tables */
+  --color-surface-raised: #ffffff;  /* modals, drawers, menus, popovers, toasts */
+  --color-scrim: rgb(10 22 48 / 0.5);
+  --color-qr: #ffffff;              /* QR backgrounds — never remapped */
+
+  /* Solid fills that carry white text; identical in both themes for contrast. */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-success-solid: #16a34a;
+  --color-success-solid-hover: #15803d;
+  --color-danger-solid: #dc2626;
+  --color-danger-solid-hover: #b91c1c;
+  --color-ai-solid: #7c3aed;
+  --color-ai-solid-hover: #6d28d9;
+
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
   --shadow-raised: 0 12px 40px -12px rgb(15 31 69 / 0.18), 0 2px 6px rgb(15 23 42 / 0.04);
   --shadow-pop: 0 24px 64px -16px rgb(15 31 69 / 0.28);
@@ -62,11 +83,63 @@
 }
 
 @layer base {
-  html { -webkit-font-smoothing: antialiased; }
+  html { -webkit-font-smoothing: antialiased; color-scheme: light; }
+  /* Dark palette: remaps the same token names, so every utility (incl. opacity modifiers) follows. */
+  html.dark {
+    color-scheme: dark;
+    --color-canvas: #0a1222;
+    --color-surface: #0f1a2e;
+    --color-surface-muted: #16233b;
+    --color-surface-raised: #17253f;
+    --color-line: #24344f;
+    --color-scrim: rgb(2 6 15 / 0.72);
+
+    --color-ink-900: #e8eef7;
+    --color-ink-700: #c6d1e1;
+    --color-ink-600: #a7b4c8;
+    --color-ink-400: #7d8ca5;
+    --color-ink-300: #3a4b68;
+
+    --color-navy-950: #0c1936;
+    --color-navy-900: #132552;
+
+    --color-brand-50: #13264a;
+    --color-brand-100: #1a3263;
+    --color-brand-200: #244283;
+    --color-brand-600: #60a5fa;
+    --color-brand-700: #93b4fb;
+
+    --color-success-50: #0f2a1f;
+    --color-success-600: #22c55e;
+    --color-success-700: #4ade80;
+    --color-warning-50: #2e220c;
+    --color-warning-600: #f59e0b;
+    --color-warning-700: #fbbf24;
+    --color-danger-50: #331518;
+    --color-danger-600: #f87171;
+    --color-danger-700: #fca5a5;
+    --color-ai-50: #221a42;
+    --color-ai-100: #2c2160;
+    --color-ai-600: #a78bfa;
+    --color-ai-700: #c4b5fd;
+    --color-orange-50: #33200f;
+    --color-orange-600: #fb923c;
+  }
+  /* Tailwind compiles theme shadows inline, so deepen them in dark mode through the shadow colour. */
+  html.dark .shadow-card { --tw-shadow-color: rgb(0 0 0 / 0.35); }
+  html.dark .shadow-sm, html.dark .shadow-raised, html.dark .shadow-pop { --tw-shadow-color: rgb(0 0 0 / 0.55); }
   body {
     font-family: var(--font-sans);
     color: var(--color-ink-600);
-    background: #fff;
+    background: var(--color-surface);
+  }
+  /* Keep autofilled inputs on the themed surface instead of the browser's pale yellow/blue. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-ink-900);
+    box-shadow: 0 0 0 1000px var(--color-surface) inset;
+    caret-color: var(--color-ink-900);
   }
   h1, h2, h3, h4 { color: var(--color-ink-900); letter-spacing: -0.01em; }
   :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; border-radius: 6px; }
@@ -80,4 +153,33 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Applied for one frame while switching themes so colours don't animate mid-switch. */
+.fc-theme-switching, .fc-theme-switching *, .fc-theme-switching *::before, .fc-theme-switching *::after { transition: none !important; }
+
+/* ---------- React Toastify: FairConnect theme ---------- */
+.fc-toast-container { --toastify-toast-width: 380px; --toastify-z-index: 80; }
+.Toastify__toast.fc-toast {
+  --fc-tone: var(--color-brand-600);
+  --fc-tone-bg: var(--color-brand-50);
+  min-height: 0; padding: 12px 14px 14px; margin-bottom: 8px;
+  border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised); font-family: var(--font-sans); color: var(--color-ink-600);
+}
+.Toastify__toast.fc-toast .Toastify__toast-body { padding: 0; margin: 0; align-items: flex-start; }
+.fc-toast--success { --fc-tone: var(--color-success-600); --fc-tone-bg: var(--color-success-50); }
+.fc-toast--warning { --fc-tone: var(--color-warning-600); --fc-tone-bg: var(--color-warning-50); }
+.fc-toast--danger  { --fc-tone: var(--color-danger-600);  --fc-tone-bg: var(--color-danger-50); }
+.fc-toast--ai      { --fc-tone: var(--color-ai-600);      --fc-tone-bg: var(--color-ai-50); }
+.fc-toast--default { --fc-tone: var(--color-navy-900);    --fc-tone-bg: var(--color-brand-50); }
+.fc-toast .fc-toast__icon { color: var(--fc-tone); background: var(--fc-tone-bg); }
+.fc-toast .Toastify__progress-bar.fc-toast__progress { background: var(--fc-tone); height: 3px; opacity: 0.85; }
+.fc-toast .Toastify__progress-bar--bg { background: var(--fc-tone); opacity: 0.12; height: 3px; }
+@media (max-width: 480px) {
+  .fc-toast-container.Toastify__toast-container { left: 12px; right: 12px; top: 12px; width: auto; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-toast-container .Toastify__toast { animation-duration: 1ms !important; }
+  .fc-toast .Toastify__progress-bar { transition: none; }
 }

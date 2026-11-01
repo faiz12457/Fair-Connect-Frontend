@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
-import { ScanLine, BadgeCheck, Clock, ArrowRight, MapPin, CalendarDays, ChevronRight, DoorOpen, Flag } from 'lucide-react'
-import { Card, CardHeader, Button, StatusPill, MatchPill, CompanyLogo, Callout, EmptyState, IconTile, Badge } from '@/components/ui'
+import { ScanLine, MailCheck, ArrowRight, MapPin, CalendarDays, ChevronRight, DoorOpen, Flag } from 'lucide-react'
+import { Card, CardHeader, Button, StatusPill, MatchPill, CompanyLogo, EmptyState, IconTile, Badge } from '@/components/ui'
 import { useStudent, suggestionsFor } from './common'
 import { completeness } from '@/lib/match'
 import { daysUntil, fmtDate, timeAgo } from '@/lib/format'
@@ -17,17 +17,13 @@ export default function StudentHome() {
 
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-[20px] bg-navy-950 p-5 text-white sm:p-7">
-        <div className="absolute -top-16 -right-16 size-56 rounded-full bg-brand-600/25 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[20px] bg-navy-950 p-5 text-white sm:p-7 dark:ring-1 dark:ring-white/8">
+        <div className="absolute -top-16 -right-16 size-56 rounded-full bg-primary/25 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold tracking-[0.12em] text-white/60 uppercase">Welcome back, {firstName}</span>
-              {student.verification === 'verified' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-success-600/20 px-2 py-0.5 text-[11px] font-semibold text-success-50"><BadgeCheck className="size-3.5" /> Verified</span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warning-600/25 px-2 py-0.5 text-[11px] font-semibold text-warning-50"><Clock className="size-3.5" /> {student.verification === 'flagged' ? 'Needs attention' : 'Verification pending'}</span>
-              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/15 ring-inset"><MailCheck className="size-3.5 text-[#4ade80]" /> University email verified</span>
             </div>
             {fair.status === 'live' ? (
               <>
@@ -60,12 +56,6 @@ export default function StudentHome() {
           {pct < 100 && <Link to="/student/profile/edit" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-300 hover:text-white">Complete your profile <ArrowRight className="size-3" /></Link>}
         </div>
       </section>
-
-      {student.verification !== 'verified' && (
-        <Callout tone="warning" title={student.verification === 'flagged' ? 'Your academic record needs attention' : 'Verification in progress'}>
-          {student.verification === 'flagged' ? student.verificationNote || 'Career Services found a mismatch. Update your profile or visit the office.' : 'Career Services is matching your profile with registrar records. You can share your profile at stalls once you’re verified.'}
-        </Callout>
-      )}
 
       {fair.status === 'live' && !checkedIn && (
         <Card className="flex items-center gap-4 p-4">

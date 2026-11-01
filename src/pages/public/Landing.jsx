@@ -3,7 +3,7 @@ import { Button, IconTile } from '@/components/ui'
 
 function HeroMock() {
   return (
-    <div className="relative rounded-[20px] border border-line bg-white p-5 shadow-raised before:absolute before:inset-x-0 before:-top-px before:h-1.5 before:rounded-t-[20px] before:bg-brand-600">
+    <div className="relative rounded-[20px] border border-line bg-surface p-5 shadow-raised before:absolute before:inset-x-0 before:-top-px before:h-1.5 before:rounded-t-[20px] before:bg-primary">
       <div className="flex items-center justify-between pt-1">
         <div className="flex items-center gap-3">
           <IconTile tone="brand">FC</IconTile>
@@ -12,7 +12,7 @@ function HeroMock() {
             <div className="text-xs text-ink-400">Your career fair workspace</div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-3 py-1 text-xs font-semibold text-success-700"><span className="size-1.5 rounded-full bg-success-600" /> Profile verified</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-3 py-1 text-xs font-semibold text-success-700"><span className="size-1.5 rounded-full bg-success-600" /> University email verified</span>
       </div>
       <div className="mt-5 rounded-2xl bg-navy-950 p-5 text-white">
         <div className="flex items-start justify-between gap-4">
@@ -53,7 +53,7 @@ function HeroMock() {
 
 function StudentMock() {
   return (
-    <div className="rounded-[20px] border border-line bg-white p-6 shadow-raised">
+    <div className="rounded-[20px] border border-line bg-surface p-6 shadow-raised">
       <div className="flex items-center gap-3">
         <IconTile tone="brand" size="lg">S</IconTile>
         <div>
@@ -62,20 +62,20 @@ function StudentMock() {
         </div>
       </div>
       <div className="mt-6 text-[11px] font-semibold tracking-wider text-ink-400 uppercase">Skills & experience</div>
-      <div className="mt-2 h-1.5 rounded-full bg-line"><div className="h-full w-3/4 rounded-full bg-brand-600" /></div>
+      <div className="mt-2 h-1.5 rounded-full bg-line"><div className="h-full w-3/4 rounded-full bg-primary" /></div>
       <div className="mt-4 flex flex-wrap gap-2">
         {['React', 'Django', 'Problem solving'].map((s) => <span key={s} className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">{s}</span>)}
       </div>
       <div className="mt-5 rounded-xl bg-surface-muted p-4">
         <div className="flex items-center gap-2 text-xs font-semibold text-ink-400"><ScanLine className="size-3.5" /> Scan company QR</div>
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-white p-3">
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
           <span className="grid size-11 place-items-center rounded-[10px] bg-[#1D4ED8] text-xs font-bold text-white">SL</span>
           <div className="flex-1">
             <div className="text-[13px] font-semibold text-ink-900">Systems Limited</div>
             <div className="text-xs text-ink-400">Stall 3 · UOL Career Fair</div>
           </div>
         </div>
-        <div className="mt-3 rounded-[10px] bg-brand-600 py-2.5 text-center text-[13px] font-semibold text-white">Share My Profile</div>
+        <div className="mt-3 rounded-[10px] bg-primary py-2.5 text-center text-[13px] font-semibold text-white">Share My Profile</div>
         <div className="mt-2 text-center text-[11px] text-ink-400">Scanning doesn't book an interview.</div>
       </div>
     </div>
@@ -84,7 +84,7 @@ function StudentMock() {
 
 function RecruiterMock() {
   return (
-    <div className="rounded-[20px] border border-line bg-white p-6 shadow-raised">
+    <div className="rounded-[20px] border border-line bg-surface p-6 shadow-raised">
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">Candidate overview
@@ -130,7 +130,7 @@ export default function Landing() {
             <h1 className="mt-4 text-[40px] leading-[1.05] font-extrabold tracking-[-0.02em] sm:text-[56px]">
               Your talent deserves <span className="text-brand-600">to be discovered.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-600">Students scan a company's stall QR to share a verified profile; recruiters see a live, AI-assisted shortlist.</p>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-600">Students scan a company's stall QR to share their profile; recruiters see a live, AI-assisted shortlist.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button size="lg" to="/register/student" className="min-w-[180px]">I'm a student</Button>
               <Button size="lg" variant="secondary" to="/register/recruiter" className="min-w-[180px]">I'm a recruiter</Button>
@@ -167,11 +167,11 @@ export default function Landing() {
         </div>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {[
-            ['ID', 'brand', '01', 'One digital profile', 'Keep your resume, skills, education, and projects in one profile — verified by your university.'],
+            ['ID', 'brand', '01', 'One digital profile', 'Keep your resume, skills, education, and projects in one profile — linked to your university email.'],
             ['AI', 'ai', '02', 'Smarter resume matching', 'AI compares your skills, CGPA, FYP and certifications with each job and suggests companies worth visiting.'],
             ['QR', 'brand', '03', 'Scan a stall, share your profile', 'Scan the company\u2019s QR at its stall and confirm sharing. No paper CV, no repeated pitch.'],
           ].map(([m, tone, n, t, d]) => (
-            <div key={n} className="rounded-2xl border border-line bg-white p-7 transition-shadow hover:shadow-raised">
+            <div key={n} className="rounded-2xl border border-line bg-surface p-7 transition-shadow hover:shadow-raised">
               <div className="flex items-start justify-between"><IconTile tone={tone} size="lg">{m}</IconTile><span className="text-[13px] font-semibold text-ink-400">{n}</span></div>
               <h3 className="mt-6 text-lg font-semibold">{t}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-ink-600">{d}</p>

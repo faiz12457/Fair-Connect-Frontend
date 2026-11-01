@@ -1,52 +1,52 @@
-import { useState } from 'react'
+import { useFormik } from 'formik'
 import { Link, useNavigate } from 'react-router'
 import AuthLayout from '@/components/shared/AuthLayout'
-import { Button, Field, Input, Select, Checkbox } from '@/components/ui'
-import { actions, useStore } from '@/store/store'
+import { Button, Field, Input, Select, Checkbox, Callout } from '@/components/ui'
+import { useStore } from '@/store/store'
+import { registerStudent, rememberPendingEmail } from '@/lib/authApi'
+import { studentRegisterSchema } from '@/lib/schemas'
+import { boolProps, fieldError, inputProps } from '@/lib/form'
 
 export default function RegisterStudent() {
   const s = useStore()
   const navigate = useNavigate()
-  const [f, setF] = useState({ name: '', email: '', rollNo: '', department: 'BSCS', password: '' })
-  const [agree, setAgree] = useState(false)
-  const [errors, setErrors] = useState({})
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-
-  const submit = (e) => {
-    e.preventDefault()
-    const errs = {}
-    if (!f.name.trim()) errs.name = 'Enter your full name.'
-    const domain = f.email.split('@')[1]?.toLowerCase()
-    if (!f.email.includes('@')) errs.email = 'Enter a valid email.'
-    else if (!s.university.domains.includes(domain)) errs.email = `Use your university email — ${s.university.domains.map((d) => '@' + d).join(' or ')}. Personal emails aren\u2019t accepted.`
-    if (!/^[A-Z]{3,5}-[FS]\d{2}-\d{3}$/i.test(f.rollNo)) errs.rollNo = 'Format: BSCS-F21-118'
-    if (f.password.length < 8) errs.password = 'At least 8 characters.'
-    if (!agree) errs.agree = 'Please accept to continue.'
-    setErrors(errs)
-    if (Object.keys(errs).length) return
-    const r = actions.registerStudent({ ...f, rollNo: f.rollNo.toUpperCase() })
-    if (!r.ok) return setErrors({ email: r.message })
-    navigate(`/verify-email?u=${r.user.id}`)
-  }
+  const formik = useFormik({
+    initialValues: { name: '', email: '', rollNo: '', department: 'BSCS', password: '', agree: false },
+    validationSchema: studentRegisterSchema(s.university.domains),
+    onSubmit: async ({ agree, ...f }, helpers) => {
+      helpers.setStatus(null)
+      const r = await registerStudent({ ...f, rollNo: f.rollNo.trim().toUpperCase() })
+      if (!r.ok) {
+        if (r.code === 'domain') return helpers.setFieldError('email', r.message)
+        if (r.code === 'roll_taken') return helpers.setFieldError('rollNo', r.message)
+        return helpers.setStatus(r.message || 'Something went wrong. Try again.')
+      }
+      rememberPendingEmail(r.email)
+      navigate('/verify-email', { state: { email: r.email } })
+    },
+  })
+  const errors = { name: fieldError(formik, 'name'), email: fieldError(formik, 'email'), rollNo: fieldError(formik, 'rollNo'), password: fieldError(formik, 'password'), agree: fieldError(formik, 'agree') }
 
   return (
-    <AuthLayout aside={{ title: 'One verified profile for every stall.', points: ['Sign up with your @uol.edu.pk email', 'Career Services verifies your academic record', 'Decide what recruiters can see — CGPA can be hidden'] }}>
+    <AuthLayout aside={{ title: 'One profile for every stall.', points: ['Sign up with your @uol.edu.pk email', 'Confirm your university email with one click', 'Decide what recruiters can see — CGPA can be hidden'] }}>
       <Link to="/register" className="text-[13px] font-semibold text-ink-400 hover:text-ink-700">← Back</Link>
       <h1 className="mt-3 text-[28px] font-bold">Student sign-up</h1>
       <p className="mt-1.5 text-[15px] text-ink-600">{s.university.name}</p>
-      <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-        <Field label="Full name" error={errors.name} htmlFor="n"><Input id="n" value={f.name} onChange={set('name')} aria-invalid={!!errors.name} placeholder="Ayesha Rehman" /></Field>
-        <Field label="University email" error={errors.email} hint="We’ll send a verification link." htmlFor="e"><Input id="e" type="email" value={f.email} onChange={set('email')} aria-invalid={!!errors.email} placeholder="name@student.uol.edu.pk" /></Field>
+      <form onSubmit={formik.handleSubmit} noValidate className="mt-6 space-y-4">
+        {formik.status && <Callout tone="danger" title={formik.status} />}
+        <Field label="Full name" error={errors.name} htmlFor="n"><Input {...inputProps(formik, 'name', 'n')} autoComplete="name" placeholder="Ayesha Rehman" /></Field>
+        <Field label="University email" error={errors.email} hint="We’ll email a link to confirm you own this address." htmlFor="e"><Input {...inputProps(formik, 'email', 'e')} type="email" autoComplete="email" placeholder="name@student.uol.edu.pk" /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Roll number" error={errors.rollNo} htmlFor="r"><Input id="r" value={f.rollNo} onChange={set('rollNo')} aria-invalid={!!errors.rollNo} placeholder="BSCS-F21-118" /></Field>
+          <Field label="Roll number" error={errors.rollNo} htmlFor="r"><Input {...inputProps(formik, 'rollNo', 'r')} placeholder="BSCS-F21-118" /></Field>
           <Field label="Programme" htmlFor="d">
-            <Select id="d" value={f.department} onChange={set('department')}>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((d) => <option key={d}>{d}</option>)}</Select>
+            <Select {...inputProps(formik, 'department', 'd')}>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((d) => <option key={d}>{d}</option>)}</Select>
           </Field>
         </div>
-        <Field label="Password" error={errors.password} htmlFor="p"><Input id="p" type="password" value={f.password} onChange={set('password')} aria-invalid={!!errors.password} placeholder="At least 8 characters" /></Field>
-        <Field error={errors.agree}><Checkbox checked={agree} onChange={setAgree} label="I agree that Career Services may verify my academic record." /></Field>
-        <Button type="submit" size="lg" className="w-full">Create account</Button>
+        <Field label="Password" error={errors.password} htmlFor="p"><Input {...inputProps(formik, 'password', 'p')} type="password" autoComplete="new-password" placeholder="At least 8 characters" /></Field>
+        <Field error={errors.agree}><Checkbox {...boolProps(formik, 'agree')} label="I agree to the FairConnect terms and understand a verification link will be sent to my university email." /></Field>
+        <Button type="submit" size="lg" className="w-full" loading={formik.isSubmitting}>Create account</Button>
       </form>
+      <p className="mt-6 text-center text-sm text-ink-600">Already registered? <Link to="/login" className="font-semibold text-brand-600">Sign in</Link></p>
     </AuthLayout>
   )
 }

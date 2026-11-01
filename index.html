@@ -4,6 +4,22 @@
     <!-- figma:head-start -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
+    <style>html{background:#fff}html.dark{background:#0a1222}</style>
+    <script>
+      // Apply the saved (or OS) colour theme before first paint to avoid a wrong-theme flash.
+      (function () {
+        var t = null
+        try { t = localStorage.getItem('fairconnect-theme') } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        var d = document.documentElement
+        if (t === 'dark') d.classList.add('dark')
+        d.style.colorScheme = t
+        var m = document.querySelector('meta[name="theme-color"]')
+        if (m) m.setAttribute('content', t === 'dark' ? '#0a1222' : '#ffffff')
+      })()
+    </script>
     <title><!-- figma:title --></title>
     <!-- figma:head-end -->
   </head>

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useFormik } from "formik"
 import { useNavigate, useParams } from "react-router"
 import { Save } from "lucide-react"
 import {
@@ -18,6 +18,8 @@ import SkillInput from "@/components/domain/SkillInput"
 import ErrorPage from "@/pages/public/ErrorPage"
 import { actions, toast } from "@/store/store"
 import { useRecruiter } from "./common"
+import { jobSchema } from "@/lib/schemas"
+import { errorsOf, setterFor } from "@/lib/form"
 
 const DEPTS = ["BSCS", "BSSE", "BSAI", "BSIT", "BSDS"]
 const CERTS = [
@@ -50,49 +52,41 @@ export default function JobEditor() {
   const { jobs, company } = useRecruiter()
   const navigate = useNavigate()
   const existing = id ? jobs.find((j) => j.id === id) : null
-  const [f, setF] = useState(() =>
-    existing
+  const formik = useFormik({
+    initialValues: existing
       ? {
           ...existing,
           minCgpa: String(existing.minCgpa),
           capacity: String(existing.capacity),
         }
       : { ...EMPTY, location: company.city },
-  )
-  const [errors, setErrors] = useState({})
+    validationSchema: jobSchema,
+    onSubmit: (f) => {
+      actions.saveJob({
+        ...f,
+        title: f.title.trim(),
+        description: f.description.trim(),
+        minCgpa: Number(f.minCgpa),
+        capacity: Number(f.capacity),
+      })
+      toast({
+        title: existing ? "Job updated" : "Job posted",
+        description: existing ? undefined : "Students can see it now.",
+        tone: "success",
+      })
+      navigate("/recruiter/jobs")
+    },
+  })
+  const f = formik.values
+  const errors = errorsOf(formik)
+  const { set, touch } = setterFor(formik)
   if (id && !existing) return <ErrorPage code={404} />
-  const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e })
 
-  const save = () => {
-    const e = {}
-    const cg = Number(f.minCgpa)
-    const cap = Number(f.capacity)
-    if (!f.title.trim()) e.title = "Give the role a title."
-    if (f.skills.length < 1)
-      e.skills = "Add at least one required skill — it drives the match score."
-    if (Number.isNaN(cg) || cg < 0 || cg > 4)
-      e.minCgpa = "Enter a CGPA between 0.0 and 4.0."
-    if (!f.departments.length) e.departments = "Pick at least one department."
-    if (f.description.trim().length < 30)
-      e.description = "Describe the role in at least 30 characters."
-    if (!Number.isInteger(cap) || cap < 1)
-      e.capacity = "Capacity must be at least 1."
-    setErrors(e)
+  const save = async () => {
+    const e = await formik.validateForm()
     if (Object.keys(e).length)
-      return toast({ title: "Check the highlighted fields", tone: "warning" })
-    actions.saveJob({
-      ...f,
-      title: f.title.trim(),
-      description: f.description.trim(),
-      minCgpa: cg,
-      capacity: cap,
-    })
-    toast({
-      title: existing ? "Job updated" : "Job posted",
-      description: existing ? undefined : "Students can see it now.",
-      tone: "success",
-    })
-    navigate("/recruiter/jobs")
+      toast({ title: "Check the highlighted fields", tone: "warning" })
+    formik.submitForm()
   }
 
   return (
@@ -105,7 +99,7 @@ export default function JobEditor() {
             <Button variant="secondary" to="/recruiter/jobs">
               Cancel
             </Button>
-            <Button icon={Save} onClick={save}>
+            <Button icon={Save} onClick={save} disabled={formik.isSubmitting}>
               {existing ? "Save changes" : "Post job"}
             </Button>
           </>
@@ -130,6 +124,7 @@ export default function JobEditor() {
               <Input
                 value={f.title}
                 onChange={set("title")}
+                onBlur={touch("title")}
                 placeholder="e.g. Backend Engineer (Python)"
                 aria-invalid={!!errors.title}
               />
@@ -155,6 +150,7 @@ export default function JobEditor() {
               <Textarea
                 value={f.description}
                 onChange={set("description")}
+                onBlur={touch("description")}
                 className="min-h-28"
                 placeholder="What will the hire work on? Which tools and teams?"
                 aria-invalid={!!errors.description}
@@ -189,6 +185,7 @@ export default function JobEditor() {
                 max="4"
                 value={f.minCgpa}
                 onChange={set("minCgpa")}
+                onBlur={touch("minCgpa")}
                 aria-invalid={!!errors.minCgpa}
               />
             </Field>
@@ -198,6 +195,7 @@ export default function JobEditor() {
                 min="1"
                 value={f.capacity}
                 onChange={set("capacity")}
+                onBlur={touch("capacity")}
                 aria-invalid={!!errors.capacity}
               />
             </Field>
@@ -213,12 +211,11 @@ export default function JobEditor() {
                     key={d}
                     active={f.departments.includes(d)}
                     onClick={() =>
-                      setF({
-                        ...f,
-                        departments: f.departments.includes(d)
+                      set("departments")(
+                        f.departments.includes(d)
                           ? f.departments.filter((x) => x !== d)
                           : [...f.departments, d],
-                      })
+                      )
                     }
                   >
                     {d}
@@ -243,7 +240,7 @@ export default function JobEditor() {
         <Card className="p-5">
           <Switch
             checked={f.status === "active"}
-            onChange={(v) => setF({ ...f, status: v ? "active" : "paused" })}
+            onChange={(v) => formik.setFieldValue("status", v ? "active" : "paused")}
             label="Active"
             description="Paused roles are hidden from students and excluded from new match scores."
           />

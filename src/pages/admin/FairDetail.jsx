@@ -120,7 +120,7 @@ export default function FairDetail() {
                   className={cx(
                     "grid size-9 shrink-0 place-items-center rounded-[10px]",
                     current
-                      ? "bg-brand-600 text-white"
+                      ? "bg-primary text-white"
                       : "bg-surface-muted text-ink-600",
                   )}
                 >

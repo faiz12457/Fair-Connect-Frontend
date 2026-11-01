@@ -21,7 +21,7 @@ import {
   ProgressBar,
   Callout,
 } from "@/components/ui"
-import { useAdmin, CHART, axisProps, tooltipProps } from "./common"
+import { useAdmin, useChartTheme } from "./common"
 
 const DEPTS = ["BSCS", "BSSE", "BSAI", "BSIT", "BSDS"]
 const SHORT = [
@@ -32,6 +32,7 @@ const SHORT = [
 ]
 
 export default function AdminAnalytics() {
+  const { CHART, axisProps, tooltipProps } = useChartTheme()
   const { s } = useAdmin()
   const fairs = s.fairs.filter(
     (f) =>

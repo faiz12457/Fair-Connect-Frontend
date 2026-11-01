@@ -16,7 +16,7 @@ export default function Shared() {
     <div className="mx-auto max-w-md py-4">
       <Card className="p-7 text-center">
         <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }} className="mx-auto grid size-20 place-items-center rounded-full bg-success-50">
-          <span className="grid size-14 place-items-center rounded-full bg-success-600 text-white"><Check className="size-7" strokeWidth={3} /></span>
+          <span className="grid size-14 place-items-center rounded-full bg-success-solid text-white"><Check className="size-7" strokeWidth={3} /></span>
         </motion.div>
         <h1 className="mt-5 text-2xl font-bold">Profile shared with {company.name}</h1>
         <p className="mt-1.5 text-sm text-ink-600">Say hello at the stall — they already have your profile.</p>

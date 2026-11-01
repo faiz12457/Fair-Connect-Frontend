@@ -120,7 +120,7 @@ export default function LiveMonitor() {
                       "bg-brand-50 text-brand-700",
                       "bg-brand-100 text-brand-700",
                       "bg-brand-400 text-white",
-                      "bg-brand-600 text-white",
+                      "bg-primary text-white",
                     ][level],
                   )}
                 >

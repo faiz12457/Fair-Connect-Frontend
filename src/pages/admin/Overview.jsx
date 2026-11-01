@@ -24,6 +24,7 @@ import {
   Badge,
 } from "@/components/ui"
 import { fmtDate, daysUntil, timeAgo } from "@/lib/format"
+import { isEmailVerified, isShareReady, userForStudent } from "@/store/store"
 import { useAdmin } from "./common"
 
 export default function AdminOverview() {
@@ -32,7 +33,10 @@ export default function AdminOverview() {
   const assigned = stalls.filter((st) => st.companyId)
   const qrs = assigned.filter((st) => st.qr.status === "active")
   const pendingCo = s.companies.filter((c) => c.status === "pending")
-  const pendingSt = s.students.filter((st) => st.verification !== "verified")
+  const emailVerified = s.students.filter((st) =>
+    isEmailVerified(userForStudent(s, st.id)),
+  ).length
+  const ready = s.students.filter((st) => isShareReady(s, st)).length
   const ixs = s.interactions.filter((i) => i.fairId === fair.id)
   const checkins = s.checkins.filter((c) => c.fairId === fair.id)
   const approved = s.companies.filter((c) => c.status === "approved")
@@ -48,14 +52,6 @@ export default function AdminOverview() {
       label: `${pendingCo.length} compan${
         pendingCo.length === 1 ? "y" : "ies"
       } awaiting approval`,
-      tone: "warning",
-    },
-    pendingSt.length && {
-      to: "/admin/students",
-      icon: GraduationCap,
-      label: `${pendingSt.length} student${
-        pendingSt.length === 1 ? "" : "s"
-      } need verification`,
       tone: "warning",
     },
     unassigned.length && {
@@ -155,18 +151,19 @@ export default function AdminOverview() {
           hint={`${qrs.length} QR active`}
         />
         <StatCard
-          label="Verified students"
-          value={s.students.length - pendingSt.length}
+          label="Students"
+          value={s.students.length}
           icon={GraduationCap}
           tone="success"
-          hint={`${pendingSt.length} pending`}
+          hint={`${emailVerified} email verified`}
         />
         {fair.status === "upcoming" ? (
           <StatCard
-            label="Registered"
-            value={s.students.length}
+            label="Profiles ready"
+            value={ready}
             icon={Users}
             tone="warning"
+            hint="Can share at stalls"
           />
         ) : (
           <StatCard
@@ -189,7 +186,7 @@ export default function AdminOverview() {
             <EmptyState
               icon={CircleCheck}
               title="All caught up"
-              body="No approvals, verifications or stall setup pending."
+              body="No approvals or stall setup pending."
             />
           ) : (
             <ul className="space-y-1 p-3">

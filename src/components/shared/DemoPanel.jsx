@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { FlaskConical, X, RotateCcw, Zap, ExternalLink } from 'lucide-react'
-import { useStore, useSession, actions, toast, homeFor } from '@/store/store'
+import { useStore, useSession, actions, toast, homeFor, isEmailVerified } from '@/store/store'
+import { rememberPendingEmail } from '@/lib/authApi'
 import { Button, SegmentedControl, Avatar, Select } from '@/components/ui'
 import { cx } from '@/lib/format'
 
 const PERSONAS = [
-  { id: 'u_st1', label: 'Ayesha Rehman', role: 'Student · BSCS, verified' },
-  { id: 'u_st5', label: 'Fatima Noor', role: 'Student · pending verification' },
+  { id: 'u_st1', label: 'Ayesha Rehman', role: 'Student · BSCS' },
+  { id: 'u_st41', label: 'Zara Imtiaz', role: 'Student · email not verified' },
   { id: 'u_usman', label: 'Usman Khalid', role: 'Recruiter · Arbisoft' },
   { id: 'u_bilal', label: 'Bilal Siddiqui', role: 'Recruiter · VentureDive (pending)' },
   { id: 'u_admin', label: 'Sana Tariq', role: 'Admin · Career Services' },
@@ -24,6 +25,14 @@ export default function DemoPanel() {
 
   const switchTo = (id) => {
     const u = actions.loginAs(id)
+    if (!u) return toast({ title: 'That demo account no longer exists', description: 'Reset the demo data to restore it.', tone: 'warning' })
+    if (!isEmailVerified(u)) {
+      // Unverified accounts never get a session — show their inbox page instead.
+      actions.logout()
+      rememberPendingEmail(u.email)
+      navigate('/verify-email', { state: { email: u.email } })
+      return toast({ title: `${u.name} hasn\u2019t verified their email`, description: 'Open the link from the demo inbox to activate the account.', tone: 'warning' })
+    }
     navigate(homeFor(u))
     toast({ title: `Signed in as ${u.name}`, tone: 'success', duration: 2500 })
   }

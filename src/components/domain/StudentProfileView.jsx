@@ -1,8 +1,8 @@
-import { BadgeCheck, GraduationCap, FileText, Link as LinkIcon, Globe, Award, Lightbulb, EyeOff, Clock } from 'lucide-react'
+import { MailCheck, MailWarning, GraduationCap, FileText, Link as LinkIcon, Globe, Award, Lightbulb, EyeOff } from 'lucide-react'
 import { Card, Avatar, Badge, Chip, IconTile } from '@/components/ui'
 
 /** Renders a student profile exactly as a recruiter would see it. Phone is never rendered. */
-export default function StudentProfileView({ student, matched = [], showGithubCard }) {
+export default function StudentProfileView({ student, matched = [], showGithubCard, emailVerified = true }) {
   const p = student.privacy
   const matchedSet = new Set(matched.map((m) => m.toLowerCase()))
   return (
@@ -13,7 +13,7 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">{student.name}</h2>
-              {student.verification === 'verified' ? <Badge tone="success" icon={BadgeCheck}>Verified by UOL</Badge> : <Badge tone="warning" icon={Clock}>Verification pending</Badge>}
+              {emailVerified ? <Badge tone="success" icon={MailCheck}>University email verified</Badge> : <Badge tone="warning" icon={MailWarning}>Email not verified</Badge>}
             </div>
             <div className="mt-0.5 text-sm text-ink-600">{student.department} · {student.batch} · Semester {student.semester}</div>
             {student.bio && <p className="mt-2 text-sm text-ink-600">{student.bio}</p>}
@@ -21,7 +21,10 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-surface-muted px-3 py-2.5">
-            <div className="text-[11px] font-semibold tracking-wide text-ink-400 uppercase">CGPA</div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-semibold tracking-wide text-ink-400 uppercase">CGPA</span>
+              {p.showCgpa && <span className="text-[10px] font-medium text-ink-400">Self-reported</span>}
+            </div>
             {p.showCgpa ? <div className="text-lg font-bold text-ink-900 tabular">{student.cgpa.toFixed(2)}</div> : <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink-400"><EyeOff className="size-4" /> Hidden by student</div>}
           </div>
           <div className="rounded-xl bg-surface-muted px-3 py-2.5">
@@ -70,7 +73,7 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
           <h3 className="flex items-center gap-2 text-[15px] font-semibold"><LinkIcon className="size-4 text-ink-400" /> Links</h3>
           {p.showLinks ? (
             <ul className="mt-3 space-y-2 text-sm">
-              {student.links.github && <li className="flex items-center gap-2 text-brand-700"><span className="grid size-5 place-items-center rounded bg-ink-900 text-[9px] font-bold text-white">GH</span>{student.links.github}</li>}
+              {student.links.github && <li className="flex items-center gap-2 text-brand-700"><span className="grid size-5 place-items-center rounded bg-ink-900 text-[9px] font-bold text-surface">GH</span>{student.links.github}</li>}
               {student.links.linkedin && <li className="flex items-center gap-2 text-brand-700"><span className="grid size-5 place-items-center rounded bg-[#0A66C2] text-[9px] font-bold text-white">in</span>{student.links.linkedin}</li>}
               {student.links.portfolio && <li className="flex items-center gap-2 text-brand-700"><Globe className="size-4" />{student.links.portfolio}</li>}
               {!student.links.github && !student.links.linkedin && !student.links.portfolio && <li className="text-ink-400">No links added</li>}
@@ -97,7 +100,11 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
           </div>
         </Card>
       )}
-      <div className="flex items-center gap-2 px-1 text-xs text-ink-400"><FileText className="size-3.5" /> Phone number and roll number are never shown to recruiters. <GraduationCap className="ml-auto size-3.5" /> UOL</div>
+      <div className="flex items-start gap-2 px-1 text-xs text-ink-400">
+        <FileText className="mt-px size-3.5 shrink-0" />
+        <span className="flex-1">Academic details are self-reported by the student. Phone number and roll number are never shown to recruiters.</span>
+        <span className="inline-flex shrink-0 items-center gap-1"><GraduationCap className="size-3.5" /> UOL</span>
+      </div>
     </div>
   )
 }

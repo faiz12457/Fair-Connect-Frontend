@@ -1,7 +1,9 @@
 import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router"
-import { Toaster } from "@/components/ui"
+import { ToastContainer, Slide } from "react-toastify"
+import "react-toastify/dist/ReactToastify.css"
 import DemoPanel from "@/components/shared/DemoPanel"
 import PublicShell from "@/components/shared/PublicShell"
+import { useTheme } from "@/lib/theme"
 
 import Landing from "@/pages/public/Landing"
 import Login from "@/pages/public/Login"
@@ -70,11 +72,24 @@ import Audit from "@/pages/admin/Audit"
 import AdminNotifications from "@/pages/admin/Notifications"
 
 function Root() {
+  const { theme } = useTheme()
   return (
     <>
       <ScrollRestoration />
       <Outlet />
-      <Toaster />
+      <ToastContainer
+        position="top-right"
+        autoClose={5000}
+        newestOnTop
+        pauseOnHover
+        pauseOnFocusLoss
+        closeOnClick={false}
+        draggable={false}
+        limit={5}
+        transition={Slide}
+        className="fc-toast-container"
+        theme={theme}
+      />
       <DemoPanel />
     </>
   )

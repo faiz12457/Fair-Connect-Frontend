@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useFormik } from "formik"
 import { MapPin, Globe, Users, Save, Eye } from "lucide-react"
 import {
   PageHeader,
@@ -15,6 +15,8 @@ import SkillInput from "@/components/domain/SkillInput"
 import { actions, toast } from "@/store/store"
 import { cx } from "@/lib/format"
 import { useRecruiter } from "./common"
+import { stallSchema } from "@/lib/schemas"
+import { errorsOf, setterFor } from "@/lib/form"
 
 const SWATCHES = [
   "#2563EB",
@@ -51,7 +53,7 @@ const SIZES = [
 
 export default function StallProfile() {
   const { company, stall } = useRecruiter()
-  const [f, setF] = useState({
+  const saved = {
     industry: company.industry,
     city: company.city,
     website: company.website,
@@ -59,43 +61,30 @@ export default function StallProfile() {
     color: company.color,
     about: company.about,
     perks: company.perks || [],
-  })
-  const [errors, setErrors] = useState({})
-  const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e })
-  const dirty =
-    JSON.stringify(f) !==
-    JSON.stringify({
-      industry: company.industry,
-      city: company.city,
-      website: company.website,
-      size: company.size,
-      color: company.color,
-      about: company.about,
-      perks: company.perks || [],
-    })
-
-  const save = () => {
-    const e = {}
-    if (!f.industry.trim()) e.industry = "Add your industry."
-    if (!f.city.trim()) e.city = "Add a city."
-    if (f.about.trim().length < 40)
-      e.about = "Write at least 40 characters so students know what you do."
-    setErrors(e)
-    if (Object.keys(e).length) return
-    actions.updateCompany({
-      ...f,
-      industry: f.industry.trim(),
-      city: f.city.trim(),
-      website: f.website.trim(),
-      about: f.about.trim(),
-    })
-    toast({
-      title: "Stall profile saved",
-      description: "Students see the update immediately.",
-      tone: "success",
-    })
   }
-
+  const formik = useFormik({
+    initialValues: saved,
+    validationSchema: stallSchema,
+    onSubmit: (f) => {
+      actions.updateCompany({
+        ...f,
+        industry: f.industry.trim(),
+        city: f.city.trim(),
+        website: f.website.trim(),
+        about: f.about.trim(),
+      })
+      toast({
+        title: "Stall profile saved",
+        description: "Students see the update immediately.",
+        tone: "success",
+      })
+    },
+  })
+  const f = formik.values
+  const errors = errorsOf(formik)
+  const { set, touch } = setterFor(formik)
+  const dirty = JSON.stringify(f) !== JSON.stringify(saved)
+  const save = formik.submitForm
   const preview = { ...company, ...f }
   return (
     <div>
@@ -122,6 +111,7 @@ export default function StallProfile() {
               <Input
                 value={f.industry}
                 onChange={set("industry")}
+                onBlur={touch("industry")}
                 aria-invalid={!!errors.industry}
               />
             </Field>
@@ -129,6 +119,7 @@ export default function StallProfile() {
               <Input
                 value={f.city}
                 onChange={set("city")}
+                onBlur={touch("city")}
                 aria-invalid={!!errors.city}
               />
             </Field>
@@ -136,6 +127,7 @@ export default function StallProfile() {
               <Input
                 value={f.website}
                 onChange={set("website")}
+                onBlur={touch("website")}
                 placeholder="company.com"
               />
             </Field>
@@ -156,6 +148,7 @@ export default function StallProfile() {
               <Textarea
                 value={f.about}
                 onChange={set("about")}
+                onBlur={touch("about")}
                 className="min-h-32"
                 aria-invalid={!!errors.about}
               />
@@ -176,7 +169,7 @@ export default function StallProfile() {
                     type="button"
                     aria-label={`Colour ${c}`}
                     aria-pressed={f.color.toLowerCase() === c.toLowerCase()}
-                    onClick={() => setF({ ...f, color: c })}
+                    onClick={() => formik.setFieldValue("color", c)}
                     className={cx(
                       "size-9 rounded-[10px] ring-offset-2 transition",
                       f.color.toLowerCase() === c.toLowerCase()
@@ -201,7 +194,7 @@ export default function StallProfile() {
               <CompanyLogo
                 company={preview}
                 size="lg"
-                className="ring-4 ring-white"
+                className="ring-4 ring-surface"
               />
               <div className="mt-3 text-lg font-semibold text-ink-900">
                 {company.name}

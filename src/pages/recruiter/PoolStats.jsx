@@ -8,7 +8,7 @@ import {
   Tooltip,
   Cell,
 } from "recharts"
-import { Users, BadgeCheck, Target, ShieldCheck } from "lucide-react"
+import { Users, GraduationCap, Target, ShieldCheck } from "lucide-react"
 import {
   PageHeader,
   Card,
@@ -17,21 +17,20 @@ import {
   Callout,
 } from "@/components/ui"
 import { bestJobMatch } from "@/lib/match"
+import { isShareReady } from "@/store/store"
 import {
   useRecruiter,
   CGPA_BANDS,
-  CHART,
-  axisProps,
-  tooltipProps,
+  useChartTheme,
 } from "./common"
 
 /** R07 — aggregate view of the registered student pool. Never lists individuals. */
 export default function PoolStats() {
+  const { CHART, axisProps, tooltipProps } = useChartTheme()
   const { s, fair, jobs } = useRecruiter()
+  // Students who can share at stalls: university email verified, active and onboarded.
   const pool = s.students.filter(
-    (st) =>
-      st.verification === "verified" &&
-      !st.privacy.hiddenFairs.includes(fair.id),
+    (st) => isShareReady(s, st) && !st.privacy.hiddenFairs.includes(fair.id),
   )
   const active = jobs.filter((j) => j.status === "active")
   const depts = ["BSCS", "BSSE", "BSAI", "BSIT", "BSDS"].map((d) => ({
@@ -72,11 +71,16 @@ export default function PoolStats() {
         stall QR and choose to share their profile.
       </Callout>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Verified students" value={pool.length} icon={Users} />
+        <StatCard
+          label="Registered students"
+          value={pool.length}
+          icon={Users}
+          hint="University email verified"
+        />
         <StatCard
           label="Departments"
           value={depts.filter((d) => d.value).length}
-          icon={BadgeCheck}
+          icon={GraduationCap}
           tone="success"
         />
         <StatCard

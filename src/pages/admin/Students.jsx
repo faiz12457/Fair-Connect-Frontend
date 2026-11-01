@@ -1,18 +1,9 @@
-import { useState } from "react"
-import {
-  Upload,
-  ShieldCheck,
-  Flag,
-  Search,
-  FileSpreadsheet,
-  CircleCheck,
-  Users,
-} from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "react-router"
+import { Search, Users, MailCheck, MailWarning, ClipboardCheck, ChevronRight, ChevronLeft, GraduationCap } from "lucide-react"
 import {
   PageHeader,
   Card,
-  CardHeader,
-  Tabs,
   Table,
   th,
   td,
@@ -20,330 +11,228 @@ import {
   Badge,
   Button,
   Input,
+  Select,
+  SegmentedControl,
   EmptyState,
-  Modal,
-  Field,
-  Textarea,
-  Callout,
   StatCard,
 } from "@/components/ui"
-import { actions, toast } from "@/store/store"
-import { cx } from "@/lib/format"
+import { isEmailVerified, userForStudent } from "@/store/store"
+import { cx, fmtDate } from "@/lib/format"
 import { useAdmin } from "./common"
+import StudentDetailDrawer from "./StudentDetailDrawer"
 
-const TONE = { verified: "success", pending: "warning", flagged: "danger" }
+const PROGRAMMES = ["BSCS", "BSSE", "BSAI", "BSIT", "BSDS"]
+const PAGE_SIZE = 25
 
+function registeredLabel(iso) {
+  const d = new Date(iso)
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) return "Today"
+  return fmtDate(iso, { year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" })
+}
+
+/** Directory of everyone registered with a university email. Read-only except resending a verification link. */
 export default function Students() {
   const { s } = useAdmin()
-  const [tab, setTab] = useState("queue")
+  const [params, setParams] = useSearchParams()
   const [q, setQ] = useState("")
-  const [uploaded, setUploaded] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [flagging, setFlagging] = useState(null)
-  const [note, setNote] = useState("")
-  const reg = (st) => s.registrar.find((r) => r.rollNo === st.rollNo)
-  const queue = s.students.filter((st) => st.verification !== "verified")
-  const base =
-    tab === "queue"
-      ? queue
-      : tab === "all"
-        ? s.students
-        : s.students.filter((st) => st.verification === tab)
-  const rows = base.filter(
-    (st) =>
-      !q || `${st.name} ${st.rollNo}`.toLowerCase().includes(q.toLowerCase()),
-  )
-  const pending = s.students.filter(
-    (st) => st.verification === "pending",
-  ).length
+  const [programme, setProgramme] = useState("")
+  const [status, setStatus] = useState("all")
+  const [sort, setSort] = useState("newest")
+  const [page, setPage] = useState(0)
 
-  const upload = () => {
-    setBusy(true)
-    setTimeout(
-      () => (
-        setBusy(false),
-        setUploaded(true),
-        toast({
-          title: `Registrar file loaded`,
-          description: `${s.registrar.length} academic records ready to match.`,
-          tone: "success",
-        })
-      ),
-      700,
+  const all = useMemo(
+    () =>
+      s.students.map((student) => {
+        const user = userForStudent(s, student.id)
+        return { student, user, verified: isEmailVerified(user) }
+      }),
+    [s],
+  )
+  const verifiedCount = all.filter((r) => r.verified).length
+  const awaitingCount = all.length - verifiedCount
+  const completeCount = all.filter((r) => r.student.onboarded).length
+
+  const needle = q.trim().toLowerCase()
+  const filtered = all
+    .filter(
+      ({ student: st, verified }) =>
+        (!needle || `${st.name} ${st.email} ${st.rollNo}`.toLowerCase().includes(needle)) &&
+        (!programme || st.department === programme) &&
+        (status === "all" || (status === "verified" ? verified : !verified)),
     )
-  }
-  const match = () => {
-    const res = actions.runRegistrarMatch()
-    toast({
-      title: "Matching complete",
-      description: `${res.verified} verified, ${res.flagged} flagged for review.`,
-      tone: res.flagged ? "warning" : "success",
-    })
-  }
-  const flag = () => {
-    if (note.trim().length < 5)
-      return toast({ title: "Add a note for the student", tone: "warning" })
-    actions.flagStudent(flagging.id, note.trim())
-    toast({ title: `${flagging.name} flagged`, tone: "info" })
-    setFlagging(null)
-    setNote("")
-  }
+    .sort((a, b) =>
+      sort === "name"
+        ? a.student.name.localeCompare(b.student.name)
+        : new Date(b.student.createdAt) - new Date(a.student.createdAt) || a.student.name.localeCompare(b.student.name),
+    )
+
+  // Back to the first page whenever the result set changes shape.
+  useEffect(() => setPage(0), [needle, programme, status, sort])
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const current = Math.min(page, pages - 1)
+  const visible = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE)
+  const filtering = !!needle || !!programme || status !== "all"
+  const clear = () => (setQ(""), setProgramme(""), setStatus("all"))
+
+  const openId = params.get("open")
+  const openRow = all.find((r) => r.student.id === openId)
+  const openStudent = (id) => setParams({ open: id })
+  const close = () => setParams({})
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Student verification"
-        description="Match student profiles against registrar records so recruiters can trust verified CGPA and department."
+        title="Student directory"
+        description="Everyone registered on FairConnect with a university email. Academic details are self-reported."
       />
-      <div className="grid grid-cols-3 gap-3">
-        <StatCard
-          label="Verified"
-          value={
-            s.students.filter((st) => st.verification === "verified").length
-          }
-          icon={ShieldCheck}
-          tone="success"
-        />
-        <StatCard label="Pending" value={pending} icon={Users} tone="warning" />
-        <StatCard
-          label="Flagged"
-          value={
-            s.students.filter((st) => st.verification === "flagged").length
-          }
-          icon={Flag}
-          tone="danger"
-        />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Registered" value={all.length} icon={Users} />
+        <StatCard label="Email verified" value={verifiedCount} icon={MailCheck} tone="success" />
+        <StatCard label="Awaiting email" value={awaitingCount} icon={MailWarning} tone="warning" />
+        <StatCard label="Profiles complete" value={completeCount} icon={ClipboardCheck} tone="ai" />
       </div>
 
       <Card>
-        <CardHeader
-          title="Registrar records"
-          description="Upload the latest export from the Registrar, then auto-match pending students."
-        />
-        <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
-          <div
-            className={cx(
-              "flex flex-1 items-center gap-3 rounded-xl border border-dashed p-4",
-              uploaded
-                ? "border-success-600/40 bg-success-50"
-                : "border-ink-300",
-            )}
-          >
-            <FileSpreadsheet
-              className={cx(
-                "size-8",
-                uploaded ? "text-success-600" : "text-ink-400",
-              )}
-            />
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-ink-900">
-                {uploaded ? "registrar_export_fall.csv" : "No file uploaded"}
-              </div>
-              <div className="text-xs text-ink-400">
-                {uploaded
-                  ? `${s.registrar.length} records · roll no, name, department, CGPA`
-                  : "CSV with roll no, name, department and CGPA"}
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              icon={Upload}
-              loading={busy}
-              onClick={upload}
-            >
-              {uploaded ? "Replace" : "Upload CSV"}
-            </Button>
-            <Button
-              icon={CircleCheck}
-              disabled={!uploaded || !pending}
-              onClick={match}
-            >
-              Run match ({pending})
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="p-4 pb-0">
+        <div className="space-y-3 border-b border-line p-4">
           <Input
             icon={Search}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name or roll number"
+            placeholder="Search by name, university email or roll number"
             aria-label="Search students"
+            type="search"
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-44">
+              <Select value={programme} onChange={(e) => setProgramme(e.target.value)} aria-label="Programme">
+                <option value="">All programmes</option>
+                {PROGRAMMES.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <SegmentedControl
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "all", label: "All", count: all.length },
+                { value: "verified", label: "Verified", count: verifiedCount },
+                { value: "awaiting", label: "Awaiting", count: awaitingCount },
+              ]}
+            />
+            <div className="w-full sm:ml-auto sm:w-40">
+              <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                <option value="newest">Newest first</option>
+                <option value="name">Name A–Z</option>
+              </Select>
+            </div>
+            {filtering && (
+              <Button variant="ghost" size="sm" onClick={clear}>
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
-        <Tabs
-          className="mt-3 px-3"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: "queue", label: "Needs review", count: queue.length },
-            {
-              id: "flagged",
-              label: "Flagged",
-              count: s.students.filter((st) => st.verification === "flagged")
-                .length,
-            },
-            { id: "verified", label: "Verified" },
-            { id: "all", label: "All", count: s.students.length },
-          ]}
-        />
-        {rows.length === 0 ? (
+
+        {filtered.length === 0 ? (
           <EmptyState
-            icon={ShieldCheck}
-            title={
-              tab === "queue" ? "Everyone is verified" : "No students here"
+            icon={filtering ? Search : GraduationCap}
+            title={filtering ? (needle ? `No students match \u201c${q.trim()}\u201d` : "No students match these filters") : "No students registered yet"}
+            body={filtering ? "Try a different name, email or roll number, or clear the filters." : "Students appear here as soon as they sign up with a university email."}
+            action={
+              filtering && (
+                <Button variant="secondary" onClick={clear}>
+                  Clear filters
+                </Button>
+              )
             }
           />
         ) : (
-          <Table>
-            <thead className="border-b border-line">
-              <tr>
-                <th className={th}>Student</th>
-                <th className={cx(th, "hidden md:table-cell")}>Profile</th>
-                <th className={cx(th, "hidden md:table-cell")}>Registrar</th>
-                <th className={th}>Status</th>
-                <th className={cx(th, "text-right")}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.slice(0, 60).map((st) => {
-                const r = reg(st)
-                const mismatch =
-                  r &&
-                  (Math.abs(r.cgpa - st.cgpa) >= 0.02 ||
-                    r.department !== st.department)
-                return (
-                  <tr key={st.id} className="align-top">
+          <>
+            <Table>
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={th}>Student</th>
+                  <th className={cx(th, "hidden md:table-cell")}>University email</th>
+                  <th className={cx(th, "hidden sm:table-cell")}>Programme</th>
+                  <th className={cx(th, "hidden lg:table-cell")}>Registered</th>
+                  <th className={th}>Email</th>
+                  <th className={th}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {visible.map(({ student: st, verified }) => (
+                  <tr
+                    key={st.id}
+                    onClick={() => openStudent(st.id)}
+                    className={cx("cursor-pointer transition-colors hover:bg-surface-muted", openId === st.id && "bg-brand-50/60")}
+                  >
                     <td className={td}>
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={st.name} tint={st.tint} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-semibold text-ink-900">
-                            {st.name}
-                          </div>
-                          <div className="text-xs text-ink-400">
-                            {st.rollNo}
-                          </div>
+                          <div className="truncate font-semibold text-ink-900">{st.name}</div>
+                          <div className="truncate font-mono text-xs text-ink-400">{st.rollNo}</div>
                         </div>
                       </div>
-                      {st.verificationNote && (
-                        <div className="mt-1.5 text-xs text-danger-600">
-                          {st.verificationNote}
-                        </div>
-                      )}
                     </td>
-                    <td
-                      className={cx(
-                        td,
-                        "hidden text-ink-700 tabular md:table-cell",
-                      )}
-                    >
-                      {st.department} · {st.cgpa.toFixed(2)}
+                    <td className={cx(td, "hidden max-w-[260px] truncate text-ink-600 md:table-cell")}>{st.email}</td>
+                    <td className={cx(td, "hidden whitespace-nowrap text-ink-600 sm:table-cell")}>
+                      {st.department} <span className="text-ink-400">· {st.batch.replace(/^(Fall|Spring) 20/, (m, t) => `${t[0]}`)}</span>
                     </td>
-                    <td
-                      className={cx(
-                        td,
-                        "hidden tabular md:table-cell",
-                        mismatch
-                          ? "font-semibold text-danger-600"
-                          : "text-ink-700",
-                      )}
-                    >
-                      {r ? `${r.department} · ${r.cgpa.toFixed(2)}` : "—"}
-                    </td>
+                    <td className={cx(td, "hidden whitespace-nowrap text-ink-600 lg:table-cell")}>{registeredLabel(st.createdAt)}</td>
                     <td className={td}>
-                      <Badge tone={TONE[st.verification]} dot>
-                        {st.verification[0].toUpperCase() +
-                          st.verification.slice(1)}
-                      </Badge>
+                      {verified ? (
+                        <Badge tone="success" dot>
+                          Verified
+                        </Badge>
+                      ) : (
+                        <Badge tone="warning" dot>
+                          Awaiting email
+                        </Badge>
+                      )}
                     </td>
                     <td className={cx(td, "text-right")}>
-                      {st.verification !== "verified" ? (
-                        <div className="flex justify-end gap-1.5">
-                          {st.verification !== "flagged" && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              icon={Flag}
-                              onClick={() => setFlagging(st)}
-                            >
-                              Flag
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="success"
-                            icon={ShieldCheck}
-                            onClick={() => (
-                              actions.verifyStudent(st.id),
-                              toast({
-                                title: `${st.name} verified`,
-                                tone: "success",
-                                duration: 2000,
-                              })
-                            )}
-                          >
-                            Verify
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={Flag}
-                          onClick={() => setFlagging(st)}
-                        >
-                          Flag
-                        </Button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => (e.stopPropagation(), openStudent(st.id))}
+                        className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-brand-600 hover:bg-brand-50"
+                        aria-label={`View ${st.name}`}
+                      >
+                        <span className="hidden sm:inline">View</span>
+                        <ChevronRight className="size-4" />
+                      </button>
                     </td>
                   </tr>
-                )
-              })}
-            </tbody>
-          </Table>
-        )}
-        {rows.length > 60 && (
-          <div className="border-t border-line px-5 py-3 text-center text-xs text-ink-400">
-            Showing 60 of {rows.length}. Search to narrow down.
-          </div>
+                ))}
+              </tbody>
+            </Table>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-[13px] text-ink-400">
+              <span className="tabular">
+                Showing {current * PAGE_SIZE + 1}–{current * PAGE_SIZE + visible.length} of {filtered.length}
+              </span>
+              {pages > 1 && (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" icon={ChevronLeft} disabled={current === 0} onClick={() => setPage(current - 1)}>
+                    Previous
+                  </Button>
+                  <Button size="sm" variant="secondary" iconRight={ChevronRight} disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
+                    Next
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </Card>
 
-      <Modal
-        open={!!flagging}
-        onClose={() => setFlagging(null)}
-        title={`Flag ${flagging?.name || ""}`}
-        description="The student sees this note and can correct their profile."
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setFlagging(null)}>
-              Cancel
-            </Button>
-            <Button variant="danger" icon={Flag} onClick={flag}>
-              Flag student
-            </Button>
-          </>
-        }
-      >
-        <Field label="Note to student" required>
-          <Textarea
-            rows={3}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. CGPA on profile differs from registrar record."
-          />
-        </Field>
-        <Callout tone="brand" className="mt-4">
-          Flagged students stay visible to recruiters but are not marked as
-          verified.
-        </Callout>
-      </Modal>
+      <StudentDetailDrawer s={s} student={openRow?.student} user={openRow?.user} onClose={close} />
     </div>
   )
 }

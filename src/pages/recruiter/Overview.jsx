@@ -95,7 +95,7 @@ export default function Overview() {
       </div>
 
       <section className="relative overflow-hidden rounded-[20px] bg-navy-950 p-6 text-white sm:p-8">
-        <div className="absolute -top-20 -right-16 size-72 rounded-full bg-brand-600/25 blur-3xl" />
+        <div className="absolute -top-20 -right-16 size-72 rounded-full bg-primary/25 blur-3xl" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -277,7 +277,7 @@ export default function Overview() {
                       className={cx(
                         "grid size-6 shrink-0 place-items-center rounded-full",
                         c.done
-                          ? "bg-success-600 text-white"
+                          ? "bg-success-solid text-white"
                           : "ring-2 ring-line",
                       )}
                     >

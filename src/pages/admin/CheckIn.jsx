@@ -54,11 +54,13 @@ export default function CheckIn() {
       />
       <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
         <Card className="p-6 text-center lg:self-start">
-          <div className="mx-auto w-full max-w-[260px] rounded-2xl bg-white p-4 ring-1 ring-line">
+          <div className="mx-auto w-full max-w-[260px] rounded-2xl bg-qr p-4 ring-1 ring-line">
             <QRCodeSVG
               value={checkinUrl(fair.id)}
               size={240}
               level="M"
+              bgColor="#FFFFFF"
+              fgColor="#000000"
               style={{ width: "100%", height: "auto" }}
             />
           </div>

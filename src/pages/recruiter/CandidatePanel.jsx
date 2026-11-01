@@ -134,7 +134,7 @@ export default function CandidatePanel({ interactionId, onClose, page }) {
     <div
       className={cx(
         "flex flex-wrap items-center gap-2",
-        !page && "border-t border-line bg-white px-5 py-3",
+        !page && "border-t border-line bg-surface px-5 py-3",
       )}
     >
       {ix.status === "rejected" ? (
@@ -237,7 +237,7 @@ export default function CandidatePanel({ interactionId, onClose, page }) {
           <p className="text-sm leading-relaxed text-ink-700">
             {aiSummary(student, job, ix)}
           </p>
-          <DecisionSupportNote className="mt-3 bg-white" />
+          <DecisionSupportNote className="mt-3 bg-surface" />
         </Card>
       )}
 

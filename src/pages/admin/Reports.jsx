@@ -128,7 +128,7 @@ export default function Reports() {
         </div>
         <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-5">
           {summary.map(([k, v]) => (
-            <div key={k} className="bg-white p-4">
+            <div key={k} className="bg-surface p-4">
               <div className="text-[11px] font-semibold tracking-wide text-ink-400 uppercase">
                 {k}
               </div>

@@ -20,9 +20,6 @@ import { useAdmin } from "./common"
 function Inner() {
   const { s, user, fair } = useAdmin()
   const pendingCo = s.companies.filter((c) => c.status === "pending").length
-  const pendingSt = s.students.filter(
-    (st) => st.verification !== "verified",
-  ).length
   const nav = [
     { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
     { to: "/admin/fairs", label: "Fairs", icon: CalendarDays },
@@ -36,7 +33,6 @@ function Inner() {
       to: "/admin/students",
       label: "Students",
       icon: GraduationCap,
-      badge: pendingSt || null,
     },
     { section: fair.name },
     {

@@ -6,6 +6,7 @@ export {
   axisProps,
   tooltipProps,
   CGPA_BANDS,
+  useChartTheme,
 } from "@/pages/recruiter/common"
 
 export function useAdmin() {

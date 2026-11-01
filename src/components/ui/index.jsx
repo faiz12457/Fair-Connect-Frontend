@@ -4,30 +4,29 @@ import { Link } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { X, Sparkles, ShieldCheck, Check, LoaderCircle, ArrowLeft, Info, CircleCheck, TriangleAlert, CircleX } from 'lucide-react'
 import { cx, initials, scoreTone, statusLabel, STATUS } from '@/lib/format'
-import { useToasts, dismissToast } from '@/store/store'
 
 // ---------- Brand ----------
-export function Logo({ dark = false, to = '/', size = 'md' }) {
+export function Logo({ dark = false, to = '/', size = 'md', wordmarkClassName }) {
   const box = size === 'sm' ? 'size-7 text-[11px]' : 'size-9 text-[13px]'
   return (
-    <Link to={to} className="inline-flex items-center gap-2.5 rounded-lg">
-      <span className={cx('grid place-items-center rounded-[10px] bg-brand-600 font-bold text-white', box)}>FC</span>
-      <span className={cx('font-bold tracking-tight', size === 'sm' ? 'text-base' : 'text-lg', dark ? 'text-white' : 'text-ink-900')}>FairConnect</span>
+    <Link to={to} className="inline-flex items-center gap-2.5 rounded-lg" aria-label="FairConnect home">
+      <span className={cx('grid place-items-center rounded-[10px] bg-primary font-bold text-white', box)}>FC</span>
+      <span className={cx('font-bold tracking-tight', size === 'sm' ? 'text-base' : 'text-lg', dark ? 'text-white' : 'text-ink-900', wordmarkClassName)}>FairConnect</span>
     </Link>
   )
 }
 
 // ---------- Buttons ----------
 const BTN = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgb(37_99_235/0.3)]',
-  secondary: 'bg-white text-ink-900 border border-line hover:border-ink-300 hover:bg-surface-muted',
+  primary: 'bg-primary text-white hover:bg-primary-hover shadow-[0_1px_2px_rgb(37_99_235/0.3)]',
+  secondary: 'bg-surface text-ink-900 border border-line hover:border-ink-300 hover:bg-surface-muted',
   ghost: 'text-ink-700 hover:bg-surface-muted',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700',
-  'danger-outline': 'bg-white text-danger-600 border border-danger-600/30 hover:bg-danger-50',
-  success: 'bg-success-600 text-white hover:bg-success-700',
-  dark: 'bg-navy-950 text-white hover:bg-navy-900',
-  white: 'bg-white text-navy-950 hover:bg-brand-50',
-  ai: 'bg-ai-600 text-white hover:bg-ai-700',
+  danger: 'bg-danger-solid text-white hover:bg-danger-solid-hover',
+  'danger-outline': 'bg-surface text-danger-600 border border-danger-600/30 hover:bg-danger-50',
+  success: 'bg-success-solid text-white hover:bg-success-solid-hover',
+  dark: 'bg-navy-950 text-white hover:bg-navy-900 dark:ring-1 dark:ring-white/10',
+  white: 'bg-white text-navy-950 hover:bg-white/90',
+  ai: 'bg-ai-solid text-white hover:bg-ai-solid-hover',
 }
 const SIZE = { sm: 'h-8 px-3 text-[13px] gap-1.5', md: 'h-10 px-4 text-sm gap-2', lg: 'h-12 px-6 text-[15px] gap-2' }
 
@@ -60,7 +59,7 @@ export function IconButton({ icon: Icon, label, className, size = 'md', ...rest 
 
 // ---------- Surfaces ----------
 export function Card({ className, children, as: As = 'div', ...rest }) {
-  return <As className={cx('rounded-2xl border border-line bg-white shadow-card', className)} {...rest}>{children}</As>
+  return <As className={cx('rounded-2xl border border-line bg-surface shadow-card', className)} {...rest}>{children}</As>
 }
 
 export function CardHeader({ title, description, actions, className }) {
@@ -177,7 +176,7 @@ export function ScoreBreakdown({ breakdown, weights, cgpaHidden }) {
 }
 
 export function ProgressBar({ value, tone = 'brand', className, size = 'md' }) {
-  const bar = { brand: 'bg-brand-600', success: 'bg-success-600', warning: 'bg-warning-600', ai: 'bg-ai-600', gray: 'bg-ink-300', light: 'bg-brand-400' }[tone]
+  const bar = { brand: 'bg-primary', success: 'bg-success-600', warning: 'bg-warning-600', ai: 'bg-ai-600', gray: 'bg-ink-300', light: 'bg-brand-400' }[tone]
   return (
     <div className={cx('w-full overflow-hidden rounded-full bg-line', size === 'sm' ? 'h-1.5' : 'h-2', className)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={cx('h-full rounded-full transition-[width] duration-500 ease-out', bar)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
@@ -199,7 +198,7 @@ export function Avatar({ name, tint = 'brand', size = 'md', className }) {
 export function CompanyLogo({ company, size = 'md', className }) {
   const s = { sm: 'size-8 text-[11px] rounded-lg', md: 'size-10 text-xs rounded-[10px]', lg: 'size-14 text-base rounded-xl', xl: 'size-20 text-2xl rounded-2xl' }[size]
   return (
-    <span className={cx('grid shrink-0 place-items-center font-bold text-white', s, className)} style={{ background: company?.color || 'var(--color-brand-600)' }} aria-hidden>
+    <span className={cx('grid shrink-0 place-items-center font-bold text-white ring-1 ring-black/5 ring-inset dark:ring-white/15', s, className)} style={{ background: company?.color || 'var(--color-primary)' }} aria-hidden>
       {initials(company?.name || '?')}
     </span>
   )
@@ -215,11 +214,11 @@ export function Field({ label, hint, error, children, required, className, htmlF
         </label>
       )}
       {children}
-      {error ? <p className="mt-1.5 text-[13px] font-medium text-danger-600">{error}</p> : hint && <p className="mt-1.5 text-[13px] text-ink-400">{hint}</p>}
+      {error ? <p id={htmlFor ? `${htmlFor}-error` : undefined} className="mt-1.5 text-[13px] font-medium text-danger-600">{error}</p> : hint && <p className="mt-1.5 text-[13px] text-ink-400">{hint}</p>}
     </div>
   )
 }
-const inputCls = 'w-full rounded-[10px] border border-line bg-white px-3.5 text-sm text-ink-900 placeholder:text-ink-400 transition-colors hover:border-ink-300 focus:border-brand-600 focus:ring-4 focus:ring-brand-100 focus:outline-none disabled:bg-surface-muted aria-[invalid=true]:border-danger-600'
+const inputCls = 'w-full rounded-[10px] border border-line bg-surface px-3.5 text-sm text-ink-900 placeholder:text-ink-400 transition-colors hover:border-ink-300 focus:border-brand-600 focus:ring-4 focus:ring-brand-100 focus:outline-none disabled:bg-surface-muted aria-[invalid=true]:border-danger-600'
 export function Input({ className, icon: Icon, ...rest }) {
   if (Icon)
     return (
@@ -245,7 +244,7 @@ export function Checkbox({ checked, onChange, label, description, className }) {
   return (
     <label htmlFor={id} className={cx('flex cursor-pointer items-start gap-3', className)}>
       <span className="relative mt-0.5 grid size-[18px] shrink-0 place-items-center">
-        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer size-[18px] cursor-pointer appearance-none rounded-[5px] border border-ink-300 bg-white checked:border-brand-600 checked:bg-brand-600" />
+        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer size-[18px] cursor-pointer appearance-none rounded-[5px] border border-ink-300 bg-surface checked:border-primary checked:bg-primary" />
         <Check className="pointer-events-none absolute size-3 text-white opacity-0 peer-checked:opacity-100" strokeWidth={3} />
       </span>
       {(label || description) && (
@@ -266,7 +265,7 @@ export function Switch({ checked, onChange, label, description, disabled }) {
           {description && <div className="mt-0.5 text-[13px] text-ink-400">{description}</div>}
         </div>
       )}
-      <button type="button" role="switch" aria-checked={checked} aria-label={typeof label === 'string' ? label : undefined} disabled={disabled} onClick={() => onChange(!checked)} className={cx('relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-brand-600' : 'bg-ink-300')}>
+      <button type="button" role="switch" aria-checked={checked} aria-label={typeof label === 'string' ? label : undefined} disabled={disabled} onClick={() => onChange(!checked)} className={cx('relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-primary' : 'bg-ink-300')}>
         <span className={cx('absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform', checked && 'translate-x-5')} />
       </button>
     </div>
@@ -278,7 +277,7 @@ export function Slider({ value, onChange, min = 0, max = 100, step = 1, label })
 export function Chip({ children, onRemove, active, onClick, tone, className }) {
   const base = cx(
     'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition-colors',
-    tone === 'success' ? 'bg-success-50 text-success-700' : tone === 'missing' ? 'bg-white text-ink-400 ring-1 ring-line ring-inset line-through decoration-ink-300' : active ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700',
+    tone === 'success' ? 'bg-success-50 text-success-700' : tone === 'missing' ? 'bg-surface text-ink-400 ring-1 ring-line ring-inset line-through decoration-ink-300' : active ? 'bg-primary text-white' : 'bg-brand-50 text-brand-700',
     onClick && !active && 'hover:bg-brand-100',
     className,
   )
@@ -329,7 +328,7 @@ export function SegmentedControl({ options, value, onChange, className, size = '
   return (
     <div className={cx('inline-flex rounded-[10px] bg-surface-muted p-1 ring-1 ring-line ring-inset', className)}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cx('rounded-[7px] px-3 font-semibold whitespace-nowrap transition-all', size === 'sm' ? 'py-1 text-xs' : 'py-1.5 text-[13px]', value === o.value ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400 hover:text-ink-700')}>
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cx('rounded-[7px] px-3 font-semibold whitespace-nowrap transition-all', size === 'sm' ? 'py-1 text-xs' : 'py-1.5 text-[13px]', value === o.value ? 'bg-surface-raised text-ink-900 shadow-sm' : 'text-ink-400 hover:text-ink-700')}>
           {o.label}
           {o.count != null && <span className="ml-1.5 text-ink-400 tabular">{o.count}</span>}
         </button>
@@ -347,12 +346,12 @@ export function Stepper({ steps, current, onStep, vertical }) {
         return (
           <li key={s} className={cx(!vertical && 'flex flex-1 items-center gap-2')}>
             <button type="button" disabled={!onStep || i > current} onClick={() => onStep?.(i)} className={cx('flex w-full items-center gap-3 rounded-[10px] text-left', vertical && 'px-3 py-2.5', vertical && active && 'bg-brand-50')}>
-              <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular', done ? 'bg-brand-600 text-white' : active ? 'bg-white text-brand-700 ring-2 ring-brand-600' : 'bg-surface-muted text-ink-400')}>
+              <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular', done ? 'bg-primary text-white' : active ? 'bg-surface text-brand-700 ring-2 ring-brand-600' : 'bg-surface-muted text-ink-400')}>
                 {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
               </span>
               <span className={cx('text-sm font-semibold', active ? 'text-ink-900' : done ? 'text-ink-700' : 'text-ink-400', !vertical && 'hidden lg:inline')}>{s}</span>
             </button>
-            {!vertical && i < steps.length - 1 && <span className={cx('h-0.5 flex-1 rounded-full', done ? 'bg-brand-600' : 'bg-line')} />}
+            {!vertical && i < steps.length - 1 && <span className={cx('h-0.5 flex-1 rounded-full', done ? 'bg-primary' : 'bg-line')} />}
           </li>
         )
       })}
@@ -365,7 +364,7 @@ export function Timeline({ items }) {
     <ol className="relative space-y-5 pl-6 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-0.5 before:bg-line">
       {items.map((it, i) => (
         <li key={i} className="relative">
-          <span className={cx('absolute top-1 -left-6 size-4 rounded-full ring-4 ring-white', it.active ? 'bg-brand-600' : it.done ? 'bg-success-600' : 'bg-ink-300')} />
+          <span className={cx('absolute top-1 -left-6 size-4 rounded-full ring-4 ring-surface', it.active ? 'bg-primary' : it.done ? 'bg-success-600' : 'bg-ink-300')} />
           <div className="text-sm font-semibold text-ink-900">{it.title}</div>
           {it.meta && <div className="text-[13px] text-ink-400">{it.meta}</div>}
           {it.body && <div className="mt-1 text-[13px] text-ink-600">{it.body}</div>}
@@ -482,8 +481,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-navy-950/50 backdrop-blur-[2px]" onClick={onClose} />
-          <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.18, ease: 'easeOut' }} className={cx('relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-pop sm:rounded-2xl', { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }[size])}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-scrim backdrop-blur-[2px]" onClick={onClose} />
+          <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={title} initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.18, ease: 'easeOut' }} className={cx('relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-surface-raised shadow-pop sm:rounded-2xl', { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }[size])}>
             <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
               <div>
                 <h2 className="text-lg font-semibold">{title}</h2>
@@ -516,43 +515,13 @@ export function Drawer({ open, onClose, children, width = 520, label = 'Details'
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-navy-950/30" onClick={onClose} />
-          <motion.aside role="dialog" aria-modal="true" aria-label={label} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.22, ease: 'easeOut' }} className="absolute top-0 right-0 bottom-0 flex w-full flex-col bg-white shadow-pop" style={{ maxWidth: width }}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-scrim" onClick={onClose} />
+          <motion.aside role="dialog" aria-modal="true" aria-label={label} initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.22, ease: 'easeOut' }} className="absolute top-0 right-0 bottom-0 flex w-full flex-col bg-surface-raised shadow-pop" style={{ maxWidth: width }}>
             {children}
           </motion.aside>
         </div>
       )}
     </AnimatePresence>,
-    document.body,
-  )
-}
-
-export function Toaster() {
-  const toasts = useToasts()
-  const icons = { success: [CircleCheck, 'text-success-600'], danger: [CircleX, 'text-danger-600'], warning: [TriangleAlert, 'text-warning-600'], ai: [Sparkles, 'text-ai-600'], default: [Info, 'text-brand-600'] }
-  return createPortal(
-    <div className="pointer-events-none fixed top-4 right-4 left-4 z-[80] flex flex-col items-center gap-2 sm:left-auto sm:items-end" aria-live="polite">
-      <AnimatePresence>
-        {toasts.map((t) => {
-          const [Ico, c] = icons[t.tone] || icons.default
-          return (
-            <motion.div key={t.id} layout initial={{ opacity: 0, y: -12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.18 }} className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-white px-4 py-3 shadow-raised">
-              <Ico className={cx('mt-0.5 size-[18px] shrink-0', c)} />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-ink-900">{t.title}</div>
-                {t.description && <div className="mt-0.5 text-[13px] text-ink-600">{t.description}</div>}
-              </div>
-              {t.action && (
-                <button className="text-[13px] font-semibold text-brand-600 hover:text-brand-700" onClick={() => (t.action.onClick(), dismissToast(t.id))}>
-                  {t.action.label}
-                </button>
-              )}
-              <button aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="text-ink-400 hover:text-ink-700"><X className="size-4" /></button>
-            </motion.div>
-          )
-        })}
-      </AnimatePresence>
-    </div>,
     document.body,
   )
 }

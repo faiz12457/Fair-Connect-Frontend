@@ -5,6 +5,7 @@ import { Check, CalendarDays, Lock, CircleX } from 'lucide-react'
 import { Logo, Card, Button, IconTile } from '@/components/ui'
 import { actions, useStore, useSession } from '@/store/store'
 import { fmtTime, fmtDate } from '@/lib/format'
+import ThemeToggle from '@/components/shared/ThemeToggle'
 
 export default function CheckIn() {
   const { fairId } = useParams()
@@ -23,7 +24,7 @@ export default function CheckIn() {
   else if (existing)
     body = (
       <div className="text-center">
-        <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mx-auto grid size-20 place-items-center rounded-full bg-success-50"><span className="grid size-14 place-items-center rounded-full bg-success-600 text-white"><Check className="size-7" strokeWidth={3} /></span></motion.div>
+        <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mx-auto grid size-20 place-items-center rounded-full bg-success-50"><span className="grid size-14 place-items-center rounded-full bg-success-solid text-white"><Check className="size-7" strokeWidth={3} /></span></motion.div>
         <h1 className="mt-5 text-2xl font-bold">You’re checked in</h1>
         <p className="mt-1 text-sm text-ink-600">{student.name} · {fmtTime(existing.at)}</p>
         <p className="mt-1 text-[13px] text-ink-400">{fair.venue}</p>
@@ -37,8 +38,8 @@ export default function CheckIn() {
     )
 
   return (
-    <div className="min-h-screen bg-surface-muted">
-      <header className="flex h-14 items-center border-b border-line bg-white px-4"><Logo size="sm" /></header>
+    <div className="min-h-screen bg-canvas">
+      <header className="flex h-14 items-center justify-between border-b border-line bg-surface px-4"><Logo size="sm" /><ThemeToggle /></header>
       <main id="main" className="mx-auto max-w-md px-4 py-10"><Card className="p-7">{body}</Card></main>
     </div>
   )

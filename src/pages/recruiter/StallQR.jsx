@@ -27,10 +27,10 @@ import { useRecruiter } from "./common"
 
 function Poster({ company, fair, stall, url, qrRef }) {
   return (
-    <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-[20px] bg-navy-950 text-white shadow-raised">
+    <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-[20px] bg-navy-950 text-white shadow-raised dark:ring-1 dark:ring-white/8">
       <div className="flex items-center justify-between px-6 pt-6">
         <span className="inline-flex items-center gap-2 text-sm font-bold">
-          <span className="grid size-7 place-items-center rounded-lg bg-brand-600 text-[10px]">
+          <span className="grid size-7 place-items-center rounded-lg bg-primary text-[10px]">
             FC
           </span>
           FairConnect
@@ -48,13 +48,16 @@ function Poster({ company, fair, stall, url, qrRef }) {
         <div className="mt-3 text-xl font-bold">{company.name}</div>
         <div className="text-[13px] text-white/60">{fair.name}</div>
       </div>
-      <div className="mx-6 mt-5 rounded-2xl bg-white p-4">
+      {/* QR always renders black-on-white (bg-qr is never remapped) so it scans in any theme. */}
+      <div className="mx-6 mt-5 rounded-2xl bg-qr p-4">
         <QRCodeCanvas
           ref={qrRef}
           value={url}
           size={640}
           level="M"
           marginSize={1}
+          bgColor="#FFFFFF"
+          fgColor="#000000"
           style={{ width: "100%", height: "auto" }}
         />
       </div>

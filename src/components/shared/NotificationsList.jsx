@@ -5,7 +5,7 @@ import { Card, EmptyState, Button, IconTile } from '@/components/ui'
 import { timeAgo, cx } from '@/lib/format'
 import { useNotifications } from './NotificationBell'
 
-const KIND = { verify: ['ID', 'success'], fair: ['FC', 'brand'], status: ['ST', 'success'], interview: ['IV', 'ai'], visitor: ['QR', 'brand'], stall: ['QR', 'navy'], company: ['CO', 'orange'], info: ['i', 'gray'] }
+const KIND = { account: ['ID', 'success'], fair: ['FC', 'brand'], status: ['ST', 'success'], interview: ['IV', 'ai'], visitor: ['QR', 'brand'], stall: ['QR', 'navy'], company: ['CO', 'orange'], info: ['i', 'gray'] }
 
 export default function NotificationsList({ to }) {
   const { list, unread } = useNotifications(to)
@@ -32,7 +32,7 @@ export default function NotificationsList({ to }) {
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-xs text-ink-400">
                     {timeAgo(n.at)}
-                    {!n.read && <span className="size-2 rounded-full bg-brand-600" />}
+                    {!n.read && <span className="size-2 rounded-full bg-primary" />}
                   </span>
                 </button>
               </li>

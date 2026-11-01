@@ -1,24 +1,26 @@
 import { useState } from 'react'
+import { useFormik } from 'formik'
 import { useNavigate } from 'react-router'
 import { LogOut } from 'lucide-react'
 import { PageHeader, Card, CardHeader, Field, Input, Button, ConfirmDialog, Badge } from '@/components/ui'
 import { actions, toast } from '@/store/store'
 import { useStudent } from './common'
+import { passwordChangeSchema } from '@/lib/schemas'
+import { fieldError, inputProps } from '@/lib/form'
 
 export default function Account() {
   const { student, user } = useStudent()
   const nav = useNavigate()
-  const [pw, setPw] = useState({ current: '', next: '' })
-  const [err, setErr] = useState('')
   const [del, setDel] = useState(false)
-  const change = (e) => {
-    e.preventDefault()
-    if (pw.current !== user.password) return setErr('Current password is incorrect.')
-    if (pw.next.length < 8) return setErr('New password must be at least 8 characters.')
-    setErr('')
-    setPw({ current: '', next: '' })
-    toast({ title: 'Password updated (demo)', tone: 'success' })
-  }
+  const formik = useFormik({
+    initialValues: { current: '', next: '' },
+    validationSchema: passwordChangeSchema(user.password),
+    onSubmit: (_, helpers) => {
+      helpers.resetForm()
+      toast({ title: 'Password updated (demo)', tone: 'success' })
+    },
+  })
+  const pw = formik.values
   return (
     <div className="max-w-2xl space-y-5">
       <PageHeader title="Account" />
@@ -29,11 +31,11 @@ export default function Account() {
           <div><dt className="text-[13px] text-ink-400">Roll number</dt><dd className="mt-0.5 font-medium">{student.rollNo} <Badge tone="gray" className="ml-1">Private</Badge></dd></div>
         </dl>
       </Card>
-      <Card as="form" onSubmit={change}>
+      <Card as="form" onSubmit={formik.handleSubmit} noValidate>
         <CardHeader title="Change password" />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Current password" error={err}><Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-          <Field label="New password" hint="At least 8 characters."><Input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="Current password" htmlFor="pw-current" error={fieldError(formik, 'current')}><Input {...inputProps(formik, 'current', 'pw-current')} type="password" autoComplete="current-password" /></Field>
+          <Field label="New password" htmlFor="pw-next" hint="At least 8 characters." error={fieldError(formik, 'next')}><Input {...inputProps(formik, 'next', 'pw-next')} type="password" autoComplete="new-password" /></Field>
           <div className="sm:col-span-2"><Button type="submit" disabled={!pw.current || !pw.next}>Update password</Button></div>
         </div>
       </Card>
