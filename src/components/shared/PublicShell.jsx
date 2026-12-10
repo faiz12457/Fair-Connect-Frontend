@@ -23,7 +23,7 @@ export function PublicNav() {
           <Logo />
           <nav className="hidden items-center gap-8 md:flex">
             {LINKS.map(([l, h]) => (
-              <a key={l} href={h} className="text-sm font-medium text-ink-600 hover:text-ink-900">{l}</a>
+              <a key={l} href={h} className="relative text-sm font-medium text-ink-600 transition-colors duration-200 after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-brand-600 after:transition-transform after:duration-300 after:ease-out hover:text-ink-900 hover:after:scale-x-100 focus-visible:after:scale-x-100">{l}</a>
             ))}
           </nav>
           <div className="hidden items-center gap-3 md:flex">
@@ -32,7 +32,7 @@ export function PublicNav() {
               <Button to={homeFor(user)}>Open dashboard</Button>
             ) : (
               <>
-                <Link to="/login" className="px-3 text-sm font-semibold text-ink-900 hover:text-brand-600">Log in</Link>
+                <Link to="/login" className="px-3 text-sm font-semibold text-ink-900 transition-colors duration-200 hover:text-brand-600">Log in</Link>
                 <Button to="/register">Get started</Button>
               </>
             )}
@@ -69,9 +69,9 @@ export function PublicFooter() {
         </div>
         <div className="md:text-right">
           <div className="flex flex-wrap gap-x-10 gap-y-3 text-sm font-medium md:justify-end">
-            <NavLink to="/register/student" className="hover:text-brand-300">For students</NavLink>
-            <NavLink to="/register/recruiter" className="hover:text-brand-300">For recruiters</NavLink>
-            <a href="#how" className="hover:text-brand-300">How it works</a>
+            <NavLink to="/register/student" className="transition-colors duration-200 hover:text-brand-300">For students</NavLink>
+            <NavLink to="/register/recruiter" className="transition-colors duration-200 hover:text-brand-300">For recruiters</NavLink>
+            <a href="#how" className="transition-colors duration-200 hover:text-brand-300">How it works</a>
           </div>
           <p className="mt-6 text-xs text-white/40">FYP prototype · All companies, candidates and scores shown are illustrative.</p>
         </div>
