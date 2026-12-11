@@ -102,47 +102,6 @@ export const passwordChangeSchema = (currentPassword) =>
       .required("New password must be at least 8 characters."),
   })
 
-const cgpaMsg = "Enter a CGPA between 0.00 and 4.00."
-export const cgpa = ({ positive = false } = {}) => {
-  const n = Yup.number().typeError(cgpaMsg).max(4, cgpaMsg).required(cgpaMsg)
-  return positive ? n.moreThan(0, cgpaMsg) : n.min(0, cgpaMsg)
-}
-const links = Yup.object({
-  github: optionalUrl(),
-  linkedin: optionalUrl(),
-  portfolio: optionalUrl(),
-})
-
-export const ONBOARDING_STEP_FIELDS = [
-  ["cgpa"],
-  ["skills"],
-  [],
-  [],
-  ["links.github", "links.linkedin", "links.portfolio", "phone"],
-  [],
-]
-export const onboardingSchema = Yup.object({
-  cgpa: cgpa({ positive: true }),
-  skills: Yup.array().min(3, "Add at least 3 skills so we can match you."),
-  links,
-  phone: optionalPhone(),
-})
-
-export const profileSchema = Yup.object({
-  name: Yup.string().trim().required("Enter your full name."),
-  phone: optionalPhone(),
-  department: Yup.string().required("Choose a programme."),
-  batch: Yup.string().trim().required("Enter your batch, e.g. Fall 2021."),
-  semester: Yup.number()
-    .typeError("Enter a semester between 1 and 12.")
-    .integer("Enter a whole number.")
-    .min(1, "Enter a semester between 1 and 12.")
-    .max(12, "Enter a semester between 1 and 12.")
-    .required("Enter a semester between 1 and 12."),
-  cgpa: cgpa(),
-  links,
-})
-
 export const jobSchema = Yup.object({
   title: Yup.string().trim().required("Give the role a title."),
   skills: Yup.array().min(

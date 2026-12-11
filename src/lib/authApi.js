@@ -6,7 +6,7 @@ import { sha256Hex } from '@/lib/adminInvites'
 import { bootstrapAuth, validUser } from '@/lib/session'
 import { usableToken } from '@/lib/tokenStorage'
 
-export const AUTH_MODE = DEMO_MODE ? 'demo' : 'live'
+export const AUTH_MODE = 'live'
 export const PASSWORD_RESET_MESSAGE = 'If an eligible account exists for this email, a password reset link will be sent.'
 export const forgotPassword = (email) => postAuth('/auth/forgot-password', { email: email.trim().toLowerCase() })
 export const resetPassword = ({ token, password }) => postAuth('/auth/reset-password', { token, password })
@@ -31,7 +31,6 @@ async function demo(fn) {
 // Keep credentials and raw tokens in the request closure, never Redux action payloads.
 const inFlight = new Map()
 export function login({ email, password }) {
-  if (DEMO_MODE) return demo(() => actions.login(email.trim().toLowerCase(), password))
   if (inFlight.has('login')) return inFlight.get('login')
   if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || password.length === 0) {
     return Promise.resolve({ ok: false, code: 'VALIDATION', message: 'Email and password are required.' })
@@ -88,7 +87,6 @@ function request(operation, key, path, body) {
   return promise
 }
 export function registerStudent(values) {
-  if (DEMO_MODE) return demo(() => actions.registerStudent(values))
   const body = {
     name: values.name.trim(), email: values.email.trim().toLowerCase(),
     rollNo: values.rollNo.trim().toUpperCase(), department: values.department,
@@ -99,12 +97,10 @@ export function registerStudent(values) {
 export const registerRecruiter = (values) => demo(() => actions.registerRecruiter(values))
 export function resendVerification(email) {
   const mail = email.trim().toLowerCase()
-  if (DEMO_MODE) return demo(() => actions.resendVerification(mail))
   return request('resend', 'resend:' + mail, '/auth/resend-verification-email', { email: mail })
 }
 export function verifyEmail(token) {
   if (!token || !token.trim()) return Promise.resolve({ ok: false, code: 'TOKEN_INVALID', message: 'This verification link is missing its token.' })
-  if (DEMO_MODE) return demo(() => actions.consumeEmailToken(token))
   return request('verify', 'verify:' + token, '/auth/verify-email', { token })
 }
 export const adminResendVerification = (studentId) => demo(() => actions.adminResendVerification(studentId))
@@ -132,7 +128,7 @@ export async function acceptInvite({ token, name, password }) {
   }
 }
 
-// Only non-secret UI preferences survive a reload, separated from demo mode.
+// Only non-secret UI preferences survive a reload.
 const COOLDOWN_KEY = 'fc-' + AUTH_MODE + '-resend-at'
 const PENDING_EMAIL_KEY = 'fc-' + AUTH_MODE + '-pending-email'
 try {

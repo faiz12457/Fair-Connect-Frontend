@@ -6,9 +6,12 @@ const user = { id: '1', name: 'Student', email: 'student@example.com', role: 'st
 const reply = (config, data = {}, status = 200) => ({ config, status, statusText: '', headers: { 'content-type': 'application/json' }, data: { success: true, data } })
 const failure = (config, status) => Promise.reject(new AxiosError('HTTP failure', 'ERR_BAD_RESPONSE', config, null, { ...reply(config, {}, status), data: '<html>Private stack trace</html>' }))
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
+describe.each(['false', 'true'])('authentication with VITE_DEMO_MODE=%s', (demoMode) => {
 let http, session, store, stop
 beforeEach(async () => {
   vi.resetModules()
+  vi.stubEnv('VITE_DEMO_MODE', demoMode)
+  vi.stubGlobal('BroadcastChannel', undefined)
   localStorage.clear()
   sessionStorage.clear()
   vi.spyOn(Date, 'now').mockReturnValue(1800000000000)
@@ -20,7 +23,7 @@ beforeEach(async () => {
     if (event.type === 'connectionError') store.dispatch({ type: 'auth/connectionFailed' })
   })
 })
-afterEach(() => { stop?.(); vi.restoreAllMocks() })
+afterEach(() => { stop?.(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 describe('protected transport', () => {
   it('attaches the latest usable token without refresh and restricts both clients to the backend', async () => {
@@ -313,4 +316,17 @@ describe('account flows', () => {
     await session.bootstrapAuth()
     expect(store.getState().auth.user).toEqual(user)
   })
+})
+
+it('ignores persisted demo identity and signs out through the backend', async () => {
+  sessionStorage.setItem('fairconnect-session', 'u_admin')
+  const { getSessionUser, actions } = await import('../src/store/store')
+  expect(getSessionUser()).toBeNull()
+  store.dispatch({ type: 'auth/signedIn', payload: { user } })
+  expect(getSessionUser()).toEqual(user)
+  http.publicAuthClient.defaults.adapter = vi.fn(async (config) => reply(config))
+  expect((await actions.logout()).ok).toBe(true)
+  expect(http.publicAuthClient.defaults.adapter.mock.calls[0][0].url).toBe('/auth/logout')
+  expect(getSessionUser()).toBeNull()
+})
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFormik } from 'formik'
 import { Mail, UserPlus, CircleCheck, MailWarning } from 'lucide-react'
 import { Modal, Button, Field, Input, Callout, IconTile } from '@/components/ui'
-import { AUTH_MODE } from '@/lib/authApi'
+import { DEMO_MODE } from '@/lib/config'
 import { inviteAdmin } from '@/lib/superAdminApi'
 import { adminInviteSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
@@ -38,7 +38,7 @@ export default function InviteAdminModal({ open, onClose, onOpenInvitation, s })
     <Modal
       open={open}
       onClose={close}
-      title={inv ? (failed ? 'Invitation created' : AUTH_MODE === 'demo' ? 'Invitation ready' : 'Invitation sent') : 'Invite a University Admin'}
+      title={inv ? (failed ? 'Invitation created' : DEMO_MODE ? 'Invitation ready' : 'Invitation sent') : 'Invite a University Admin'}
       description={inv ? undefined : 'They get a single-use link to set their password. Links expire after 72 hours.'}
       footer={
         inv ? (
@@ -69,7 +69,7 @@ export default function InviteAdminModal({ open, onClose, onOpenInvitation, s })
             <Callout tone="danger" title="The invitation email couldn't be sent" className="mt-5" action={<ResendInviteButton inv={inv} />}>
               The email provider timed out. The invitation is saved and its link is valid. Retry once delivery is working.
             </Callout>
-          ) : AUTH_MODE === 'demo' ? (
+          ) : DEMO_MODE ? (
             <Callout tone="brand" title="Demo mode: no real email was sent" className="mt-5">
               The message is in the demo inbox on this invitation&rsquo;s details. Open the link there in a new tab to accept it as {inv.name.split(' ')[0]}.
             </Callout>

@@ -2,7 +2,7 @@ import { configureStore, createSlice } from '@reduxjs/toolkit'
 import { useSelector } from 'react-redux'
 import { DEMO_MODE } from '@/lib/config'
 import { logout as logoutLive } from '@/lib/session'
-import { authSlice, authActions } from './authSlice'
+import { authSlice } from './authSlice'
 import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
 import { uid } from '@/lib/format'
@@ -35,7 +35,6 @@ import {
 } from '@/lib/stalls'
 
 const KEY = 'fairconnect-demo-v1'
-const SESSION_KEY = 'fairconnect-session'
 const VERSION = 4
 
 // ---------- migrations ----------
@@ -148,20 +147,13 @@ const domainSlice = createSlice({
   initialState: DEMO_MODE ? loaded || createSeed() : emptyDomain,
   reducers: { replaced: (_state, action) => action.payload },
 })
-function readSession() {
-  try { return DEMO_MODE ? sessionStorage.getItem(SESSION_KEY) : null } catch { return null }
-}
-const sessionSlice = createSlice({
-  name: 'session', initialState: { userId: readSession() },
-  reducers: { changed: (state, action) => { state.userId = action.payload } },
-})
 const themeSlice = createSlice({
   name: 'theme', initialState: { resolved: 'light', preference: null },
   reducers: { changed: (_state, action) => action.payload },
 })
 export const themeChanged = themeSlice.actions.changed
 export const store = configureStore({
-  reducer: { domain: domainSlice.reducer, session: sessionSlice.reducer, auth: authSlice.reducer, theme: themeSlice.reducer },
+  reducer: { domain: domainSlice.reducer, auth: authSlice.reducer, theme: themeSlice.reducer },
   // Demo records contain simulated passwords/tokens; never expose them in DevTools.
   devTools: false,
 })
@@ -202,23 +194,14 @@ export function onStoreEvent(fn) {
   return () => eventListeners.delete(fn)
 }
 
-// ---------- session (per tab) ----------
-function setSession(userId) {
-  store.dispatch(sessionSlice.actions.changed(userId))
-  try {
-    if (userId) sessionStorage.setItem(SESSION_KEY, userId)
-    else sessionStorage.removeItem(SESSION_KEY)
-  } catch { /* in-memory session */ }
-}
+// ---------- backend session ----------
 export function getSessionUser() {
-  if (!DEMO_MODE) return store.getState().auth.user
-  return getState().users.find((u) => u.id === store.getState().session.userId) || null
+  return store.getState().auth.user
 }
 export function useSession() {
   const s = useStore()
-  const id = useSelector((state) => state.session.userId)
   const auth = useSelector((state) => state.auth)
-  const user = DEMO_MODE ? s.users.find((u) => u.id === id) || null : auth.user
+  const user = auth.user
   return {
     user,
     bootstrap: auth.bootstrap,
@@ -294,13 +277,6 @@ function deliverInvite(d, inv, link) {
   d.emailOutbox.unshift({ id: uid('mail'), to: inv.email, kind: 'admin_invite', subject: "You're invited to administer FairConnect at UOL", link, at, invitationId: inv.id })
   superAudit(d, 'admin.invitation_email_sent', 'Invitation email sent', { target: inv.email, ...invTarget(inv), details: { channel: 'demo_inbox' } })
   return true
-}
-function recordSignIn(userId, details) {
-  commit((d) => {
-    const u = d.users.find((x) => x.id === userId)
-    u.lastLoginAt = now()
-    if (isPrivileged(u)) superAudit(d, 'auth.login_succeeded', 'Signed in', { actor: u, category: 'auth', target: u.email, targetId: u.id, details })
-  })
 }
 const fail = (code, message, extra = {}) => ({ ok: false, code, message, ...extra })
 const normEmail = (email) => (email || '').trim().toLowerCase()
@@ -418,77 +394,8 @@ function requireRecruiterInteraction(d, interactionId) {
 
 // ---------- actions ----------
 const demoActions = {
-  login(email, password) {
-    const user = getState().users.find((u) => u.email.toLowerCase() === normEmail(email))
-    if (!user || user.password !== password) {
-      if (isPrivileged(user))
-        commit((d) => superAudit(d, 'auth.login_failed', 'Sign-in failed (wrong password)', { actor: ANON, category: 'auth', outcome: 'failure', target: user.email, targetId: user.id }))
-      return fail('invalid', 'That email and password don\u2019t match an account.')
-    }
-    if (user.status === 'suspended') {
-      if (isPrivileged(user))
-        commit((d) => superAudit(d, 'auth.login_blocked_suspended', 'Sign-in blocked (account suspended)', { actor: user, category: 'auth', outcome: 'failure', target: user.email, targetId: user.id }))
-      return fail('suspended', user.role === 'admin' ? 'This administrator account has been suspended by the Super Admin.' : 'This account has been suspended by Career Services.')
-    }
-    // Only reported after a correct password, so it can't be used to probe which emails exist.
-    if (!isEmailVerified(user)) return fail('unverified', `Confirm your ${user.role === 'student' ? 'university ' : ''}email to sign in.`, { email: user.email })
-    recordSignIn(user.id)
-    setSession(user.id)
-    return { ok: true, user }
-  },
-  /** Demo persona switch. Unverified accounts never get a session; the caller routes them to the inbox page. */
-  loginAs(userId) {
-    const user = getState().users.find((u) => u.id === userId)
-    if (!user) return null
-    if (isEmailVerified(user)) {
-      recordSignIn(userId, { method: 'demo_switch' })
-      setSession(userId)
-    }
-    return user
-  },
-  logout() {
-    if (!DEMO_MODE) {
-      store.dispatch(authActions.signedOut())
-      return
-    }
-    const u = getSessionUser()
-    if (isPrivileged(u) && u.status === 'active')
-      commit((d) => superAudit(d, 'auth.logout', 'Signed out', { actor: u, category: 'auth', target: u.email, targetId: u.id }))
-    setSession(null)
-  },
+  logout: logoutLive,
 
-  /** Always answers generically for an allowed domain (no account enumeration). */
-  registerStudent({ name, email, password, rollNo, department }) {
-    const mail = normEmail(email)
-    const domain = mail.split('@')[1]
-    if (!getState().university.domains.includes(domain))
-      return fail('domain', `Use your university email (${getState().university.domains.map((d) => '@' + d).join(' or ')}). Personal emails aren\u2019t accepted.`)
-    const existing = getState().users.find((u) => u.email.toLowerCase() === mail)
-    if (existing) {
-      commit((d) => handleExistingSignup(d, d.users.find((u) => u.id === existing.id)))
-      return { ok: true, email: mail }
-    }
-    const roll = normRoll(rollNo)
-    if (getState().students.some((st) => normRoll(st.rollNo) === roll))
-      return fail('roll_taken', 'This roll number is already registered. Sign in, or contact Career Services.')
-    const [, term, yy] = roll.match(/-([FS])(\d{2})-/) || []
-    commit((d) => {
-      const sid = uid('st')
-      const at = now()
-      d.students.push({
-        id: sid, name: name.trim(), email: mail, phone: '', rollNo: roll, department,
-        batch: term ? `${term === 'F' ? 'Fall' : 'Spring'} 20${yy}` : 'Fall 2021', semester: 8, cgpa: 0,
-        skills: [], fyp: { title: '', abstract: '', stack: [], supervisor: '' }, certifications: [],
-        links: { github: '', linkedin: '', portfolio: '' }, resume: null, bio: '',
-        privacy: { showCgpa: true, showLinks: true, hiddenFairs: [] }, bookmarks: [],
-        tint: 'ai', onboarded: false, createdAt: at,
-      })
-      const user = { id: `u_${sid}`, role: 'student', name: name.trim(), email: mail, password, status: 'active', studentId: sid, emailVerified: false, emailVerifiedAt: null, createdAt: at }
-      d.users.push(user)
-      issueVerifyToken(d, user)
-    })
-    return { ok: true, email: mail }
-  },
   registerRecruiter({ companyName, industry, city, website, name, title, email, password }) {
     const mail = normEmail(email)
     const existing = getState().users.find((u) => u.email.toLowerCase() === mail)
@@ -507,14 +414,6 @@ const demoActions = {
     })
     return { ok: true, email: mail }
   },
-  /** Issues a fresh link for an unverified account (max 3 per hour). Always answers `{ ok: true }`. */
-  resendVerification(email) {
-    const user = getState().users.find((u) => u.email.toLowerCase() === normEmail(email))
-    if (!user || isEmailVerified(user)) return { ok: true }
-    if (issuesInLastHour(getState(), user.id) >= RESEND_LIMIT_PER_HOUR) return { ok: true, throttled: true }
-    commit((d) => issueVerifyToken(d, d.users.find((u) => u.id === user.id)))
-    return { ok: true }
-  },
   /** Career Services can resend the link. This proves email ownership only — it approves nothing. */
   adminResendVerification(studentId) {
     const user = userForStudent(getState(), studentId)
@@ -526,32 +425,6 @@ const demoActions = {
     })
     return { ok: true, email: user.email }
   },
-  /** Consumes a verification link. Never creates a session — the student signs in afterwards. */
-  consumeEmailToken(token) {
-    const t = token && getState().emailTokens.find((x) => x.token === token)
-    const user = t && getState().users.find((u) => u.id === t.userId)
-    if (!t || !user) return fail('TOKEN_INVALID', 'This link isn\u2019t valid.')
-    if (t.usedAt || isEmailVerified(user)) return fail('ALREADY_VERIFIED', 'Your email is already verified.', { email: user.email, role: user.role })
-    if (t.supersededAt) return fail('TOKEN_SUPERSEDED', 'A newer link was sent.', { email: user.email })
-    if (new Date(t.expiresAt).getTime() <= Date.now()) return fail('TOKEN_EXPIRED', 'This link has expired.', { email: user.email })
-    commit((d) => {
-      const at = now()
-      d.emailTokens.find((x) => x.token === token).usedAt = at
-      const u = d.users.find((x) => x.id === user.id)
-      u.emailVerified = true
-      u.emailVerifiedAt = at
-      audit(d, 'Email verified', u.email, u.name)
-    })
-    return { ok: true, email: user.email, role: user.role }
-  },
-  /** Demo-only helper behind "Simulate expired link". */
-  demoExpireToken(token) {
-    commit((d) => {
-      const t = d.emailTokens.find((x) => x.token === token)
-      if (t) t.expiresAt = new Date(Date.now() - 60000).toISOString()
-    })
-  },
-
   // ----- student -----
   updateStudent(patch) {
     const user = getSessionUser()
@@ -1041,13 +914,11 @@ const demoActions = {
     })
   },
   resetDemo() {
-    const user = getSessionUser()
     commit((d) => {
       const fresh = createSeed()
       Object.keys(d).forEach((k) => delete d[k])
       Object.assign(d, fresh)
     }, { type: 'reset' })
-    if (user && !getState().users.some((u) => u.id === user.id)) setSession(null)
   },
   simulateScan(companyId = 'arb') {
     const fair = getState().fairs.find((f) => f.status === 'live')

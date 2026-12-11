@@ -1,7 +1,7 @@
 import { X, Ban, Inbox, ExternalLink, TimerOff, MailWarning, Clock, CircleCheck, ShieldCheck } from 'lucide-react'
 import { Drawer, Avatar, Badge, Button, Callout } from '@/components/ui'
 import { actions } from '@/store/store'
-import { AUTH_MODE } from '@/lib/authApi'
+import { DEMO_MODE } from '@/lib/config'
 import { INVITE_STATUS, DELIVERY_STATUS, canResend, canRevoke, inviteStatus } from '@/lib/adminInvites'
 import { fmtDateTime, timeAgo, cx } from '@/lib/format'
 import { userById, invitationEvents, relativeTime } from './common'
@@ -89,7 +89,7 @@ function Body({ s, inv, now, onClose, onRevoke }) {
           </dl>
         </section>
 
-        {AUTH_MODE === 'demo' && status === 'pending' && mail && !failed && (
+        {DEMO_MODE && status === 'pending' && mail && !failed && (
           <section aria-label="Demo inbox" className="rounded-2xl border border-dashed border-ink-300 p-4">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-900">
               <Inbox className="size-4 text-brand-600" /> Demo inbox <span className="font-medium text-ink-400">&middot; prototype only</span>

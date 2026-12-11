@@ -4,7 +4,6 @@ import "react-toastify/dist/ReactToastify.css"
 import { DEMO_MODE } from "@/lib/config"
 import RequireRole from '@/components/shared/Guards'
 import FeatureUnavailable from "@/pages/public/FeatureUnavailable"
-import DemoPanel from "@/components/shared/DemoPanel"
 import PublicShell from "@/components/shared/PublicShell"
 import { useTheme } from "@/lib/theme"
 
@@ -102,7 +101,6 @@ function Root() {
         className="fc-toast-container"
         theme={theme}
       />
-      {DEMO_MODE && <DemoPanel />}
     </>
   )
 }

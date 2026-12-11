@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { Provider } from 'react-redux'
 import { store } from '../src/store/store'
 import { authActions } from '../src/store/authSlice'
 import RequireRole from '../src/components/shared/Guards'
 
+vi.mock('../src/lib/config', () => ({ DEMO_MODE: true, API_BASE_URL: '' }))
 vi.mock('../src/components/shared/LiveAccountDashboard', () => ({ default: ({ user }) => <div>Account: {user.role}</div> }))
 beforeEach(() => store.dispatch(authActions.signedOut()))
 function renderGuard(role) {
@@ -16,6 +17,13 @@ function renderGuard(role) {
   </Routes></MemoryRouter></Provider>)
 }
 describe('role guards', () => {
+  it('keeps integrated student content mounted during a recoverable connection failure', () => {
+    store.dispatch(authActions.signedIn({ user: { id: 'student', role: 'student', emailVerified: true } }))
+    render(<Provider store={store}><MemoryRouter><RequireRole role="student" integrated><input aria-label="Private draft" defaultValue="Unsaved" /></RequireRole></MemoryRouter></Provider>)
+    const draft = screen.getByLabelText('Private draft')
+    act(() => store.dispatch(authActions.connectionFailed()))
+    expect(screen.getByLabelText('Private draft')).toBe(draft)
+  })
   for (const role of ['student', 'recruiter', 'admin', 'super_admin']) {
     it(`allows only explicitly included ${role}`, () => {
       store.dispatch(authActions.signedIn({ user: { role, emailVerified: true } }))

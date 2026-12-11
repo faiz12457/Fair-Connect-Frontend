@@ -16,7 +16,7 @@ The backend must already be running at `http://localhost:3000`. The default fron
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | Empty | Browser API origin or path prefix. Empty uses same-origin `/auth` requests. |
 | `API_PROXY_TARGET` | `http://localhost:3000` | Vite development/preview proxy destination. Not exposed to the browser. |
-| `VITE_DEMO_MODE` | `false` | Set to `true` explicitly to enable the old simulated dashboards and accounts. |
+| `VITE_DEMO_MODE` | `false` | Opt in to remaining prototype data/adapters. Authentication always uses the backend; demo accounts and session switching have been removed. |
 
 Restart Vite after changing environment variables. Never place database or SMTP credentials in frontend environment variables.
 
@@ -36,11 +36,11 @@ Restart Vite after changing environment variables. Never place database or SMTP 
 
 Registration sends only `name`, `email`, `rollNo`, `department`, `password`, and boolean `agree`. Registration and verification never create a session. Login sends only the normalized email and unchanged password, accepts syntactically valid emails for all roles, and authenticates only after validating the returned access token and user.
 
-`src/lib/http.js` defines separate public and protected Axios clients with a 20-second timeout, credentials, backend URL restrictions, and safe fallbacks for HTML errors. Public auth requests never refresh automatically. Protected requests check JWT expiry with a 30-second margin and share one in-flight refresh per tab; protected 401s replay once, while resource 403s and network errors never replay. `src/lib/authApi.js` implements the route contract and coalesces in-flight submissions. Passwords and raw verification tokens stay out of Redux action payloads, Redux state, and browser storage in live mode. Processed verification tokens are removed from the visible URL.
+`src/lib/http.js` defines separate public and protected Axios clients with a 20-second timeout, credentials, backend URL restrictions, and safe fallbacks for HTML errors. Public auth requests never refresh automatically. Protected requests check JWT expiry with a 30-second margin and share one in-flight refresh per tab; protected 401s replay once, while resource 403s and network errors never replay. `src/lib/authApi.js` implements the route contract and coalesces in-flight submissions. Passwords and raw verification tokens stay out of Redux action payloads, Redux state, and browser storage. Processed verification tokens are removed from the visible URL.
 
 Resends display the backend's generic message, which does not prove that an account exists or that mail was delivered. A successful resend starts a 60-second per-email countdown; registration does not start that countdown. Resend failures do not claim success. Registration failures offer recovery because the backend can commit a record before SMTP fails.
 
-The backend currently has no recruiter registration, invitation, or dashboard data APIs. Login redirects to the existing `/student`, `/recruiter`, `/admin`, or `/super-admin` route with a personalized account overview. The original demo dashboards require profile/fair data, so live route guards show the account overview until those APIs exist, rather than crashing on missing data or fabricating records. The marketing page retains its illustrative dashboard previews.
+The backend currently has no recruiter registration, invitation, or dashboard data APIs. Login redirects to the existing `/student`, `/recruiter`, `/admin`, or `/super-admin` route with a personalized account overview. The original demo dashboards require profile/fair data, so route guards show the account overview until those APIs exist, rather than crashing on missing data or fabricating records. The marketing page retains its illustrative dashboard previews.
 
 Password recovery is public, including with an existing session, and uses the configured backend in both live and demo mode. Forgot-password responses always show the same eligibility message and a 60-second UI cooldown. Reset validates a single 64-character lowercase hexadecimal token, matching passwords, at least 8 JavaScript code units, and at most 72 UTF-8 bytes. Success clears local auth and password fields and replaces the query string. No automatic POST retry occurs. Only recognized reset error messages are displayed; HTML, malformed JSON, and unknown errors use neutral recovery copy. The document uses a no-referrer policy. No analytics/error-reporting integration is currently configured; any future integration must exclude reset query strings and form contents.
 
@@ -59,11 +59,10 @@ Current-device logout removes browser credentials; copied JWTs may remain valid 
 `src/store/store.js` exports the configured store, provided through React Redux in `src/main.jsx`.
 
 - `domain`: existing fair, profile, recruiter, and administrator data shape. Empty in live mode pending backend endpoints.
-- `session`: per-tab demo user ID, used only in demo mode.
 - `auth`: current user, bootstrap status, connection/logout errors, request statuses, pending verification email, and resend timestamps. Tokens and passwords are not copied into Redux. Email/cooldown preferences use sessionStorage; the access JWT uses localStorage.
 - `theme`: selected and resolved color theme.
 
-Existing `useStore`, `useSession`, and `actions` imports remain compatible; hooks now subscribe through React Redux, and demo mutations dispatch Redux actions. Demo persistence, migrations, domain events, and cross-tab synchronization are preserved. Live mode ignores existing demo data and sessions. Non-secret auth preferences use separate live/demo session-storage keys. Redux DevTools are disabled because optional demo records contain simulated credentials.
+Existing `useStore`, `useSession`, and `actions` imports remain compatible; hooks now subscribe through React Redux, and demo mutations dispatch Redux actions. Demo persistence, migrations, domain events, and cross-tab synchronization are preserved. Authentication ignores persisted demo sessions in every mode. Non-secret auth preferences use the live session-storage keys. Redux DevTools are disabled because optional demo records contain simulated credentials.
 
 ## Deploy
 
@@ -80,3 +79,18 @@ The production host must serve `index.html` for frontend routes such as `/verify
 Run `npm.cmd test` for mocked authentication and route-guard checks, and `npm.cmd run build` for the production build. Tests do not contact the backend or verify browser cookie policy.
 
 Real-browser HTTPS verification remains required for login cookie delivery, refresh renewal, current-device cookie clearing, logout-all revocation, CORS, and account recovery email delivery. The repository does not provide a controlled backend account or HTTPS test environment.
+
+## Student profile integration
+
+Student home, profile viewing/editing, onboarding, privacy, and resume routes use the six real `/api/v1/students/me` endpoints regardless of `VITE_DEMO_MODE`. The existing authentication client and token abstraction are reused. Unintegrated student features remain unavailable; no demo profile is substituted on failure.
+
+- `src/lib/studentApi.js` owns endpoint contracts, envelope validation, safe errors, and multipart reconstruction for authentication replay.
+- `src/lib/studentProfile.js` owns editable-field whitelisting, changed-field patches, URL/number validation, and the exact 5 MiB PDF limit.
+- `src/pages/student/StudentProfileContext.jsx` keeps profile data in memory for the authenticated shell, serializes operations, and ignores canceled or obsolete session results.
+- `StudentProfileForm.jsx` is shared by editing and onboarding. Registered email, roll number, and department are read-only. Updating the student name does not modify authentication identity.
+- `Privacy.jsx` preserves hidden fair IDs by omission. No authorized fair-list API is available, so no fair selector is shown.
+- `Resume.jsx` supports explicit upload/replacement, uncertain-write reconciliation, and fresh expiring HTTPS download links. Signed URLs and selected files stay in memory. There is no delete action, AI simulation, or public link to protected resume metadata.
+
+Leave `VITE_API_BASE_URL` empty for the Vite `/auth` and `/api` proxies to `API_PROXY_TARGET` (default `http://localhost:3000`). For production, set it to the backend origin without `/auth` or `/api/v1`, or route both prefixes to the backend before the SPA fallback. Direct `/student/*` routes must serve `index.html`. Restart Vite after configuration changes. Cloudinary secrets belong only on the backend.
+
+`tests/studentProfile.test.js`, `tests/studentApi.test.js`, and `tests/studentUi.test.jsx` cover payloads, validation, authenticated multipart replay, safe errors, onboarding conflicts, privacy merges, stale private data, resume reconciliation, and signed-link handling with mocks. These checks do not establish real browser cookie behavior, database persistence, PDF delivery, or Cloudinary expiry. Use the acceptance checklist in `FRONTEND_STUDENT_CODEX_GUIDE.md` with a verified account and real PDF for those checks.

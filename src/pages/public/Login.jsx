@@ -1,4 +1,3 @@
-import { DEMO_MODE } from '@/lib/config'
 import { useEffect, useRef, useState } from 'react'
 import { login, rememberPendingEmail } from '@/lib/authApi'
 import { bootstrapAuth, logout, loginDestination } from '@/lib/session'
@@ -7,17 +6,10 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import AuthLayout from '@/components/shared/AuthLayout'
 import ResendButton from '@/components/shared/ResendButton'
-import { Button, Field, Input, Callout, Avatar } from '@/components/ui'
-import { actions, useSession } from '@/store/store'
+import { Button, Field, Input, Callout } from '@/components/ui'
+import { useSession } from '@/store/store'
 import { loginSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
-
-const DEMO = [
-  ['Ayesha Rehman', 'Student', 'ayesha.rehman@student.uol.edu.pk'],
-  ['Usman Khalid', 'Recruiter · Arbisoft', 'usman.khalid@arbisoft.com'],
-  ['Sana Tariq', 'Admin · Career Services', 'sana.tariq@uol.edu.pk'],
-  ['Dr. Ahmed Raza', 'Super Admin · Platform owner', 'ahmed.raza@uol.edu.pk'],
-]
 
 export default function Login() {
   const { user, bootstrap, connectionError, logoutError } = useSession()
@@ -79,24 +71,6 @@ export default function Login() {
           {returnTo === '/student/onboarding' ? 'Sign in to set up your profile.' : 'Sign in to continue.'}
         </Callout>
       )}
-
-      {DEMO_MODE && <><div className="mt-6">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-400 uppercase">Demo accounts</div>
-        <div className="grid gap-2">
-          {DEMO.map(([n, r, em]) => (
-            <button key={em} type="button" onClick={() => { const r = actions.login(em, 'demo1234'); r.ok ? finish(r.user) : formik.setStatus(r) }} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/50">
-              <Avatar name={n} size="sm" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink-900">{n}</span>
-                <span className="block text-xs text-ink-400">{r}</span>
-              </span>
-              <span className="text-xs font-semibold text-brand-600">Sign in</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="my-6 flex items-center gap-3 text-xs text-ink-400"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></>}
 
       {bootstrap === 'forbidden' && <Callout className="mt-5" tone="danger" title="Access denied">Your account does not have permission to access this resource.</Callout>}
       {connectionError && <Callout className="mt-5" title={connectionError}><Button onClick={() => bootstrapAuth({ retry: true })}>Retry connection</Button></Callout>}

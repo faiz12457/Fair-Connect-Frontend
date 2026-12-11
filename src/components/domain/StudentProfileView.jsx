@@ -13,7 +13,7 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">{student.name}</h2>
-              {emailVerified ? <Badge tone="success" icon={MailCheck}>University email verified</Badge> : <Badge tone="warning" icon={MailWarning}>Email not verified</Badge>}
+              {emailVerified !== null && (emailVerified ? <Badge tone="success" icon={MailCheck}>University email verified</Badge> : <Badge tone="warning" icon={MailWarning}>Email not verified</Badge>)}
             </div>
             <div className="mt-0.5 text-sm text-ink-600">{student.department} · {student.batch} · Semester {student.semester}</div>
             {student.bio && <p className="mt-2 text-sm text-ink-600">{student.bio}</p>}
@@ -25,7 +25,7 @@ export default function StudentProfileView({ student, matched = [], showGithubCa
               <span className="text-[11px] font-semibold tracking-wide text-ink-400 uppercase">CGPA</span>
               {p.showCgpa && <span className="text-[10px] font-medium text-ink-400">Self-reported</span>}
             </div>
-            {p.showCgpa ? <div className="text-lg font-bold text-ink-900 tabular">{student.cgpa.toFixed(2)}</div> : <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink-400"><EyeOff className="size-4" /> Hidden by student</div>}
+            {p.showCgpa ? <div className="text-lg font-bold text-ink-900 tabular">{typeof student.cgpa === 'number' ? student.cgpa.toFixed(2) : 'Not provided'}</div> : <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink-400"><EyeOff className="size-4" /> Hidden by student</div>}
           </div>
           <div className="rounded-xl bg-surface-muted px-3 py-2.5">
             <div className="text-[11px] font-semibold tracking-wide text-ink-400 uppercase">Skills</div>

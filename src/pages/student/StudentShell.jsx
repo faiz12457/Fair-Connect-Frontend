@@ -1,10 +1,12 @@
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { House, Building, ScanLine, Activity, User, Sparkles, CalendarClock, Bell, ShieldCheck, Settings, CalendarDays, LogOut } from 'lucide-react'
-import { Logo, Avatar, LiveIndicator } from '@/components/ui'
-import NotificationBell from '@/components/shared/NotificationBell'
+import { Logo, Avatar } from '@/components/ui'
+import { Button, Callout, Card, EmptyState, PageHeader } from '@/components/ui'
+import { authGeneration } from '@/lib/http'
+import { StudentProfileProvider, useStudentProfile } from './StudentProfileContext'
 import RequireRole from '@/components/shared/Guards'
 import ThemeToggle from '@/components/shared/ThemeToggle'
-import { useSession, useStore, currentFair, actions } from '@/store/store'
+import { useSession, actions } from '@/store/store'
 import { cx } from '@/lib/format'
 
 const TABS = [
@@ -23,12 +25,9 @@ const MORE = [
 ]
 
 function Inner() {
-  const { user, student } = useSession()
-  const s = useStore()
-  const fair = currentFair(s)
+  const { profile: student } = useStudentProfile()
   const loc = useLocation()
   const navigate = useNavigate()
-  if (!student.onboarded && !loc.pathname.startsWith('/student/onboarding')) return <Navigate to="/student/onboarding" replace />
   if (loc.pathname.startsWith('/student/onboarding')) return <Outlet />
   const scanning = loc.pathname === '/student/scan'
 
@@ -48,9 +47,9 @@ function Inner() {
         </nav>
         <div className="border-t border-line p-3">
           <div className="flex items-center gap-3 rounded-[10px] p-2">
-            <Avatar name={user.name} tint={student.tint} size="sm" />
+            <Avatar name={student.name} tint={student.tint} size="sm" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-semibold text-ink-900">{user.name}</div>
+              <div className="truncate text-[13px] font-semibold text-ink-900">{student.name}</div>
               <div className="truncate text-xs text-ink-400">{student.department} · {student.rollNo}</div>
             </div>
             <button aria-label="Sign out" title="Sign out" onClick={() => (actions.logout(), navigate('/login'))} className="grid size-8 place-items-center rounded-lg text-ink-400 hover:bg-surface-muted hover:text-ink-900"><LogOut className="size-4" /></button>
@@ -61,11 +60,7 @@ function Inner() {
       <div className="lg:pl-[240px]">
         <header className={cx('sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 backdrop-blur lg:h-16 lg:px-8', scanning ? 'border-white/10 bg-navy-950/95 lg:border-line lg:bg-surface/90' : 'border-line bg-surface/90')}>
           <div className="lg:hidden">{scanning ? <span className="text-[15px] font-semibold whitespace-nowrap text-white">Scan<span className="max-[419px]:hidden"> a stall</span></span> : <Logo to="/student" size="sm" wordmarkClassName="max-[419px]:hidden" />}</div>
-          <NavLink to={`/student/fairs/${fair.id}`} className="ml-auto flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-3 text-xs font-semibold text-ink-700 lg:ml-0">
-            <CalendarDays className="size-3.5 text-ink-400" />
-            <span className="hidden sm:inline">{fair.name}</span>
-            <LiveIndicator status={fair.status} />
-          </NavLink>
+          <span className="ml-auto flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-ink-600 lg:ml-0"><CalendarDays className="size-3.5 text-ink-400" /> Career fairs</span>
           <div className="flex items-center gap-1 lg:ml-auto">
             {scanning ? (
               <>
@@ -76,11 +71,12 @@ function Inner() {
             ) : (
               <ThemeToggle />
             )}
-            <NotificationBell to={`student:${student.id}`} allHref="/student/notifications" />
+            <NavLink to="/student/notifications" aria-label="Notifications" className="grid size-9 place-items-center rounded-lg text-ink-400 hover:bg-surface-muted"><Bell className="size-4" /></NavLink>
           </div>
         </header>
         <main id="main" className={cx('mx-auto max-w-[960px] pb-28 lg:pb-12', scanning ? 'px-0 lg:px-8 lg:pt-8' : 'px-4 pt-5 lg:px-8 lg:pt-8')}>
-          <Outlet />
+          {!student.onboarded && <Callout className="mb-5" title="Complete your profile" action={<Button to="/student/onboarding">Complete profile</Button>}>Review your details before the fair.</Callout>}
+          {available.has(loc.pathname.replace(/\/$/, '')) ? <Outlet /> : <><PageHeader title={([...TABS, ...MORE].find((item) => item.to === loc.pathname)?.label || 'Career fair')} /><Card><EmptyState tile="QR" title="This feature is not available yet" body="Check back soon. You can continue updating your profile, resume and privacy settings." action={<Button to="/student/profile">View profile</Button>} /></Card></>}
         </main>
       </div>
 
@@ -105,10 +101,13 @@ function Inner() {
   )
 }
 
+const available = new Set(['/student', '/student/profile', '/student/profile/edit', '/student/profile/resume', '/student/settings/privacy'])
+
 export default function StudentShell() {
+  const { user } = useSession()
   return (
-    <RequireRole role="student">
-      <Inner />
+    <RequireRole role="student" integrated>
+      <StudentProfileProvider key={user?.id + ':' + authGeneration()}><Inner /></StudentProfileProvider>
     </RequireRole>
   )
 }

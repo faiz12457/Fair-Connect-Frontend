@@ -1,4 +1,3 @@
-import { DEMO_MODE } from '@/lib/config'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { LogOut, Menu, X, ChevronDown } from 'lucide-react'
@@ -55,7 +54,7 @@ export default function DashboardShell({ nav, user, subtitle, notifTo, notifHref
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center border-b border-line px-5"><Logo to={homeTo} size="sm" /></div>
         <NavItems nav={nav} />
-        <div className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-400">{DEMO_MODE ? <>University of Lahore &middot; Demo workspace<br />Illustrative data &mdash; not real hiring data.</> : <>University of Lahore &middot; FairConnect</>}</div>
+        <div className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-400">University of Lahore &middot; FairConnect</div>
       </aside>
       {/* Sidebar mobile */}
       {mobileOpen && (

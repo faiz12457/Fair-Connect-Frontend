@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { useFormik } from 'formik'
-import { MailCheck, CircleCheck, Clock, MailWarning, CircleX, LoaderCircle, Mail, Inbox, ExternalLink, TimerOff, Send } from 'lucide-react'
+import { MailCheck, CircleCheck, Clock, MailWarning, CircleX, LoaderCircle, Mail, Send } from 'lucide-react'
 import AuthLayout from '@/components/shared/AuthLayout'
 import ResendButton from '@/components/shared/ResendButton'
-import { Button, Field, Input, IconTile, Badge, Callout } from '@/components/ui'
-import { actions, useStore } from '@/store/store'
-import { AUTH_MODE, verifyEmail, resendVerification, markResent, rememberPendingEmail, pendingEmail, RESEND_MESSAGE, cooldownLeft } from '@/lib/authApi'
+import { Button, Field, Input, IconTile, Callout } from '@/components/ui'
+import { verifyEmail, resendVerification, markResent, rememberPendingEmail, pendingEmail, RESEND_MESSAGE, cooldownLeft } from '@/lib/authApi'
 import { resendSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
-import { timeAgo, cx } from '@/lib/format'
+import { cx } from '@/lib/format'
 
 export default function VerifyEmail() {
   const [params] = useSearchParams()
@@ -34,7 +33,6 @@ function CheckInbox() {
       {registered && requested && <Callout className="mt-4" title="Request received">{RESEND_MESSAGE}</Callout>}
       <p className="mt-6 text-[13px] text-ink-400">Check your spam or junk folder. After requesting a replacement, open the newest email.</p>
       <p className="mt-5 text-center text-sm"><Link to="/login" state={{ email }} className="font-semibold text-brand-600">Back to sign in</Link></p>
-      {AUTH_MODE === 'demo' && email && <DemoInbox email={email} />}
     </>
   )
 }
@@ -76,62 +74,6 @@ function RequestLink({ onSent, className, initialEmail = '' }) {
       </Field>
       <Button type="submit" size="lg" icon={Send} className="w-full" disabled={left > 0} loading={formik.isSubmitting}>{left > 0 ? 'Resend in ' + left + 's' : 'Send a new link'}</Button>
     </form>
-  )
-}
-
-// ---------- Prototype-only inbox (stands in for the email provider) ----------
-function DemoInbox({ email }) {
-  const s = useStore()
-  const navigate = useNavigate()
-  const mails = s.emailOutbox.filter((m) => m.to.toLowerCase() === email.toLowerCase()).slice(0, 4)
-  const tokenState = (token) => {
-    const t = s.emailTokens.find((x) => x.token === token)
-    if (!t) return null
-    if (t.usedAt) return ['Used', 'gray']
-    if (t.supersededAt) return ['Superseded', 'warning']
-    if (new Date(t.expiresAt).getTime() <= Date.now()) return ['Expired', 'danger']
-    return ['Active', 'success']
-  }
-  return (
-    <section aria-label="Demo inbox" className="mt-8 rounded-2xl border border-dashed border-ink-300 p-4">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-900">
-        <Inbox className="size-4 text-brand-600" /> Demo inbox <span className="font-medium text-ink-400">· prototype only</span>
-      </div>
-      <p className="mt-1 text-xs text-ink-400">No real email is sent in this prototype. In production the backend delivers this message.</p>
-      {mails.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-surface-muted px-3 py-2.5 text-[13px] text-ink-600">No messages for this address. If it isn&rsquo;t registered, nothing is sent.</p>
-      ) : (
-        <ul className="mt-3 space-y-2">
-          {mails.map((m, i) => {
-            const st = m.kind === 'verify' ? tokenState(m.token) : null
-            return (
-              <li key={m.id} className={cx('rounded-xl px-3 py-2.5 ring-1 ring-line ring-inset', i === 0 ? 'bg-surface-muted' : 'opacity-80')}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-ink-900">{m.subject}</div>
-                    <div className="text-xs text-ink-400">{timeAgo(m.at)}{i === 0 && mails.length > 1 ? ' · newest' : ''}</div>
-                  </div>
-                  {st && <Badge tone={st[1]} dot>{st[0]}</Badge>}
-                </div>
-                {m.kind === 'verify' && st && (
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <Button size="sm" variant={st[0] === 'Active' ? 'primary' : 'secondary'} icon={ExternalLink} onClick={() => navigate(m.link)}>Open verification link</Button>
-                    {st[0] === 'Active' && (
-                      <Button size="sm" variant="secondary" icon={TimerOff} onClick={() => (actions.demoExpireToken(m.token), navigate(m.link))}>Simulate expired link</Button>
-                    )}
-                  </div>
-                )}
-                {m.kind === 'account_exists' && (
-                  <div className="mt-2 text-xs text-ink-600">
-                    &ldquo;Someone tried to create an account with this email. If it was you, <Link to="/login" state={{ email: m.to }} className="font-semibold text-brand-600">sign in</Link> or <Link to="/forgot-password" className="font-semibold text-brand-600">reset your password</Link>.&rdquo;
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
   )
 }
 

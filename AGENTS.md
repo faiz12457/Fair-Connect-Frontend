@@ -19,6 +19,9 @@ The default API proxy expects a backend at `http://localhost:3000`.
 ## Coding Style & Naming Conventions
 Follow existing JavaScript/JSX conventions: two-space indentation, single quotes, and omitted semicolons. Use PascalCase for component files (`ThemeToggle.jsx`), camelCase for functions and utilities, and `use` prefixes for hooks. The `@` alias resolves to `src/`. Keep shared HTTP behavior in `src/lib/http.js` and auth contracts in `src/lib/authApi.js`. No lint script is configured.
 
+## Real API Integration
+When integrating a real API into a module, remove that module's demo behavior in the same change. Remove its demo-mode branches, simulated responses, fake success states, and seed-data fallbacks, and delete demo data or helpers that are no longer used. The integrated module must use the real API even when `VITE_DEMO_MODE=true`; handle loading, empty results, and API errors explicitly instead of falling back to demo data. Preserve demo behavior only in modules that have not yet been integrated, and keep test mocks confined to tests.
+
 ## Testing Guidelines
 Vitest uses jsdom; React Testing Library is installed. The configuration references `tests/setup.js`, but that file and test suites are currently absent. Restore setup before relying on test results. Add tests as `*.test.js` or `*.test.jsx`, covering changed behavior and mocked API failures. No coverage threshold is configured. Report build/test outcomes and distinguish mocked checks from live backend validation.
 

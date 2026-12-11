@@ -1,4 +1,3 @@
-import { DEMO_MODE } from '@/lib/config'
 import { Logo } from '@/components/ui'
 import { Check } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
@@ -14,7 +13,6 @@ export default function AuthLayout({ children, aside }) {
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[420px]">{children}</div>
         </div>
-        {DEMO_MODE && <p className="text-xs text-ink-400">Demo accounts use the password <span className="font-mono">demo1234</span>.</p>}
       </div>
       <aside className="relative hidden overflow-hidden bg-navy-950 p-12 text-white lg:flex lg:flex-col lg:justify-between dark:border-l dark:border-line">
         <div className="absolute -top-24 -right-24 size-80 rounded-full bg-primary/30 blur-3xl" />

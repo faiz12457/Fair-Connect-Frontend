@@ -1,6 +1,5 @@
 import { store, homeFor } from '@/store/store'
 import { authActions } from '@/store/authSlice'
-import { DEMO_MODE } from './config'
 import { apiClient, cookieRequest, csrfConfig, observeAuth, authGeneration, assertGeneration, authBlocked, invalidateAuth, pendingRefresh, refreshAccessToken, adoptStorageToken } from './http'
 import { readToken, usableToken, logoutBlocked } from './tokenStorage'
 export { tokenExpiry } from './tokenStorage'
@@ -23,7 +22,7 @@ export const validUser = (user) => user && ['id', 'name', 'email'].every((key) =
 let bootstrapPromise
 let bootstrapGeneration
 export function bootstrapAuth({ retry = false } = {}) {
-  if (DEMO_MODE || authBlocked()) return Promise.resolve()
+  if (authBlocked()) return Promise.resolve()
   if (bootstrapPromise && bootstrapGeneration === authGeneration()) return bootstrapPromise
   bootstrapGeneration = authGeneration()
   if (!retry && store.getState().auth.bootstrap === 'ready') return Promise.resolve()
@@ -73,7 +72,7 @@ export async function logout(all = false) {
 }
 export const logoutAll = () => logout(true)
 export function startAuthSync() {
-  if (DEMO_MODE || typeof window === 'undefined') return () => {}
+  if (typeof window === 'undefined') return () => {}
   const stop = observeAuth((event) => {
     if (event.type === 'signedOut') store.dispatch(authActions.signedOut(event.reason))
     if (event.type === 'connectionError') store.dispatch(authActions.connectionFailed())
