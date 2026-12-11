@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useSelector } from 'react-redux'
+import { store, themeChanged } from '@/store/store'
 
 // Colour theme store. Independent of the demo data, the session, logout, role switches and demo
 // resets: it lives in its own localStorage key and follows the OS until the user picks a theme.
@@ -22,9 +23,6 @@ let printing = false
 const resolve = () => (printing ? 'light' : preference || osTheme())
 let resolved = resolve()
 
-const listeners = new Set()
-const emit = () => listeners.forEach((l) => l())
-
 function applyTheme() {
   const next = resolve()
   const root = document.documentElement
@@ -38,7 +36,7 @@ function applyTheme() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[next])
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('fc-theme-switching')))
   }
-  emit()
+  store.dispatch(themeChanged({ resolved, preference }))
 }
 
 export const getPreference = () => preference
@@ -71,12 +69,10 @@ if (typeof window !== 'undefined') {
   applyTheme()
 }
 
-const subscribe = (l) => (listeners.add(l), () => listeners.delete(l))
-
 /** `{ theme: 'light' | 'dark', preference: 'light' | 'dark' | null, setTheme, toggle }` */
 export function useTheme() {
-  const theme = useSyncExternalStore(subscribe, getResolvedTheme)
-  return { theme, preference, setTheme, toggle: toggleTheme }
+  const { resolved: theme, preference: selectedPreference } = useSelector((state) => state.theme)
+  return { theme, preference: selectedPreference, setTheme, toggle: toggleTheme }
 }
 
 // ---------- Recharts palettes (SVG attributes need real colour values) ----------

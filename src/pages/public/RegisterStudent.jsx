@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useFormik } from 'formik'
 import { Link, useNavigate } from 'react-router'
 import AuthLayout from '@/components/shared/AuthLayout'
@@ -8,21 +9,25 @@ import { studentRegisterSchema } from '@/lib/schemas'
 import { boolProps, fieldError, inputProps } from '@/lib/form'
 
 export default function RegisterStudent() {
+  const submitting = useRef(false)
   const s = useStore()
   const navigate = useNavigate()
   const formik = useFormik({
     initialValues: { name: '', email: '', rollNo: '', department: 'BSCS', password: '', agree: false },
     validationSchema: studentRegisterSchema(s.university.domains),
-    onSubmit: async ({ agree, ...f }, helpers) => {
+    onSubmit: async (f, helpers) => {
+      if (submitting.current) return
+      submitting.current = true
       helpers.setStatus(null)
-      const r = await registerStudent({ ...f, rollNo: f.rollNo.trim().toUpperCase() })
+      let r
+      try { r = await registerStudent(f) } finally { submitting.current = false }
       if (!r.ok) {
         if (r.code === 'domain') return helpers.setFieldError('email', r.message)
         if (r.code === 'roll_taken') return helpers.setFieldError('rollNo', r.message)
         return helpers.setStatus(r.message || 'Something went wrong. Try again.')
       }
       rememberPendingEmail(r.email)
-      navigate('/verify-email', { state: { email: r.email } })
+      navigate('/verify-email', { state: { email: r.email, registered: true } })
     },
   })
   const errors = { name: fieldError(formik, 'name'), email: fieldError(formik, 'email'), rollNo: fieldError(formik, 'rollNo'), password: fieldError(formik, 'password'), agree: fieldError(formik, 'agree') }
@@ -33,12 +38,14 @@ export default function RegisterStudent() {
       <h1 className="mt-3 text-[28px] font-bold">Student sign-up</h1>
       <p className="mt-1.5 text-[15px] text-ink-600">{s.university.name}</p>
       <form onSubmit={formik.handleSubmit} noValidate className="mt-6 space-y-4">
-        {formik.status && <Callout tone="danger" title={formik.status} />}
+        {formik.status && <Callout tone="danger" title={formik.status}>
+          <Link to="/verify-email" state={{ email: formik.values.email.trim().toLowerCase(), recovery: true }} className="font-semibold underline">Already submitted? Request a verification link</Link>
+        </Callout>}
         <Field label="Full name" error={errors.name} htmlFor="n"><Input {...inputProps(formik, 'name', 'n')} autoComplete="name" placeholder="Ayesha Rehman" /></Field>
         <Field label="University email" error={errors.email} hint="We’ll email a link to confirm you own this address." htmlFor="e"><Input {...inputProps(formik, 'email', 'e')} type="email" autoComplete="email" placeholder="name@student.uol.edu.pk" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Roll number" error={errors.rollNo} htmlFor="r"><Input {...inputProps(formik, 'rollNo', 'r')} placeholder="BSCS-F21-118" /></Field>
-          <Field label="Programme" htmlFor="d">
+          <Field label="Programme" htmlFor="d" error={fieldError(formik, 'department')}>
             <Select {...inputProps(formik, 'department', 'd')}>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((d) => <option key={d}>{d}</option>)}</Select>
           </Field>
         </div>

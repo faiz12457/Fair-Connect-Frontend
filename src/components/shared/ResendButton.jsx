@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { toast } from '@/store/store'
-import { resendVerification, markResent, cooldownLeft } from '@/lib/authApi'
+import { resendVerification, markResent, cooldownLeft, RESEND_MESSAGE } from '@/lib/authApi'
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -12,7 +12,7 @@ export default function ResendButton({
   label = 'Resend verification email',
   onSent,
   send = resendVerification,
-  toastFor = (to) => ({ title: 'Verification email sent', description: `Check ${to}. The newest link replaces any earlier ones.` }),
+  toastFor = () => ({ title: 'Request received', description: RESEND_MESSAGE }),
   variant = 'secondary',
   size = 'md',
   className,
@@ -20,6 +20,7 @@ export default function ResendButton({
 }) {
   const [left, setLeft] = useState(() => cooldownLeft(email))
   const [sending, setSending] = useState(false)
+  const inFlight = useRef(false)
 
   useEffect(() => setLeft(cooldownLeft(email)), [email])
   useEffect(() => {
@@ -29,15 +30,22 @@ export default function ResendButton({
   }, [left > 0, email]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const resend = async () => {
-    if (!email || left > 0) return
+    if (!email || cooldownLeft(email) > 0 || inFlight.current) return
+    inFlight.current = true
     setSending(true)
-    const res = await send(email)
-    setSending(false)
-    if (res && res.ok === false) return toast({ title: 'Couldn\u2019t send the email', description: res.message, tone: 'danger' })
-    markResent(email)
-    setLeft(cooldownLeft(email))
-    toast({ ...toastFor(email), tone: 'success' })
-    onSent?.(res)
+    try {
+      const res = await send(email)
+      if (!res?.ok) return toast({ title: 'Couldn\u2019t send the email', description: res?.message || 'Please try again.', tone: 'danger' })
+      markResent(email)
+      setLeft(cooldownLeft(email))
+      toast({ ...toastFor(email), tone: 'success' })
+      onSent?.(res)
+    } catch {
+      toast({ title: 'Could not reach the server', description: 'Please try again.', tone: 'danger' })
+    } finally {
+      inFlight.current = false
+      setSending(false)
+    }
   }
 
   return (

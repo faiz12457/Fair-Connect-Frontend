@@ -1,3 +1,5 @@
+import { DEMO_MODE } from '@/lib/config'
+import FeatureUnavailable from './FeatureUnavailable'
 import { useFormik } from 'formik'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mail, Lock } from 'lucide-react'
@@ -16,6 +18,10 @@ const DEMO = [
 ]
 
 export default function Login() {
+  return DEMO_MODE ? <DemoLogin /> : <FeatureUnavailable title="Sign-in is not available yet" description="You can register and verify your university email now. Sign-in and dashboard access will be available once account access is enabled." />
+}
+
+function DemoLogin() {
   const [params] = useSearchParams()
   const returnTo = params.get('returnTo')
   const justVerified = params.get('verified') === '1'

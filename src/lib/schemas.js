@@ -31,20 +31,18 @@ export const loginSchema = Yup.object({
   password: Yup.string().required("Password is required."),
 })
 
-export const studentRegisterSchema = (domains) =>
+export const isUolEmail = (value) => {
+  const domain = value?.trim().split('@')[1]?.toLowerCase()
+  return domain === 'uol.edu.pk' || domain?.endsWith('.uol.edu.pk')
+}
+export const studentRegisterSchema = () =>
   Yup.object({
-    name: Yup.string().trim().required("Enter your full name."),
-    email: email().test(
-      "uni-domain",
-      `Use your university email — ${domains.map((d) => "@" + d).join(" or ")}. Personal emails aren\u2019t accepted.`,
-      (v) => domains.includes(v?.split("@")[1]?.toLowerCase()),
-    ),
-    rollNo: Yup.string()
-      .matches(ROLL_RE, "Format: BSCS-F21-118")
-      .required("Format: BSCS-F21-118"),
-    department: Yup.string(),
+    name: Yup.string().trim().max(80, 'Use at most 80 characters.').required('Enter your full name.'),
+    email: email().test('uni-domain', 'Use your uol.edu.pk university email or a UOL subdomain.', isUolEmail),
+    rollNo: Yup.string().trim().matches(ROLL_RE, 'Format: BSCS-F21-118').required('Format: BSCS-F21-118'),
+    department: Yup.string().oneOf(['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'], 'Choose a valid programme.').required('Choose a programme.'),
     password: password8(),
-    agree: Yup.boolean().oneOf([true], "Please accept to continue."),
+    agree: Yup.boolean().strict().oneOf([true], 'Please accept to continue.').required('Please accept to continue.'),
   })
 
 export const forgotSchema = Yup.object({
@@ -335,14 +333,7 @@ export const addStallsSchema = ({ current, zones }) => {
 }
 
 /** Email-only form used to request a new verification link. */
-export const resendSchema = (domains) =>
-  Yup.object({
-    email: email("Enter your university email.").test(
-      "uni-domain",
-      `Use your university email \u2014 ${domains.map((d) => "@" + d).join(" or ")}.`,
-      (v) => domains.includes(v?.split("@")[1]?.toLowerCase()),
-    ),
-  })
+export const resendSchema = () => Yup.object({ email: email('Enter a valid email address.') })
 
 export const stallCodeSchema = Yup.object({
   code: Yup.string()

@@ -1,3 +1,5 @@
+> Integration update (2026-12-11): The user requested Redux Toolkit and Axios. The current implementation uses both, with live student registration, email verification, and resend routes from CLAUDE_AUTH_HANDOFF.txt. Live mode is the default; the original demo is opt-in via VITE_DEMO_MODE=true. Read README.md for current architecture, environment variables, API limitations, commands, and validation results. Prototype-only statements and planned /api/v1 routes below are historical and do not override the handoff or current implementation. No login/dashboard endpoints have been invented.
+
 # CLAUDE.md — FairConnect Frontend
 
 This document is the authoritative architectural and engineering reference for AI coding agents working on **FairConnect Frontend**. Every file path, symbol name, route, schema, and behavior documented here is derived directly from the repository source code.

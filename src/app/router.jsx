@@ -1,6 +1,8 @@
 import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router"
 import { ToastContainer, Slide } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
+import { DEMO_MODE } from "@/lib/config"
+import FeatureUnavailable from "@/pages/public/FeatureUnavailable"
 import DemoPanel from "@/components/shared/DemoPanel"
 import PublicShell from "@/components/shared/PublicShell"
 import { useTheme } from "@/lib/theme"
@@ -98,7 +100,7 @@ function Root() {
         className="fc-toast-container"
         theme={theme}
       />
-      <DemoPanel />
+      {DEMO_MODE && <DemoPanel />}
     </>
   )
 }
@@ -116,10 +118,10 @@ export const router = createBrowserRouter(
         { path: "/login", element: <Login /> },
         { path: "/register", element: <ChooseRole /> },
         { path: "/register/student", element: <RegisterStudent /> },
-        { path: "/register/recruiter", element: <RegisterRecruiter /> },
+        { path: "/register/recruiter", element: DEMO_MODE ? <RegisterRecruiter /> : <FeatureUnavailable title="Recruiter registration is not available yet" /> },
         { path: "/verify-email", element: <VerifyEmail /> },
-        { path: "/forgot-password", element: <ForgotPassword /> },
-        { path: "/accept-invite", element: <AcceptInvite /> },
+        { path: "/forgot-password", element: DEMO_MODE ? <ForgotPassword /> : <FeatureUnavailable title="Password reset is not available yet" /> },
+        { path: "/accept-invite", element: DEMO_MODE ? <AcceptInvite /> : <FeatureUnavailable title="Administrator invitations are not available yet" /> },
         { path: "/c/:companyId/:fairId", element: <ShareConsent /> },
         { path: "/fair/:fairId/checkin", element: <CheckIn /> },
         { path: "/403", element: <ErrorPage code={403} /> },

@@ -1,4 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { configureStore, createSlice } from '@reduxjs/toolkit'
+import { useSelector } from 'react-redux'
+import { DEMO_MODE } from '@/lib/config'
+import { authSlice } from './authSlice'
 import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
 import { uid } from '@/lib/format'
@@ -131,47 +134,66 @@ function load() {
   }
 }
 
-const loaded = load()
-let state = loaded || createSeed()
-if (!loaded) localStorage.setItem(KEY, JSON.stringify(state))
-
-const listeners = new Set()
-const notify = () => listeners.forEach((l) => l())
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('fairconnect') : null
+const loaded = DEMO_MODE ? load() : null
+const emptyDomain = {
+  version: VERSION,
+  university: { name: 'University of Lahore', short: 'UOL', domains: ['uol.edu.pk', 'student.uol.edu.pk'] },
+  users: [], students: [], companies: [], jobs: [], fairs: [], stalls: [], slots: [],
+  interactions: [], interviews: [], notifications: [], checkins: [], emailTokens: [],
+  emailOutbox: [], audit: [], adminInvitations: [], meta: {},
+}
+const domainSlice = createSlice({
+  name: 'domain',
+  initialState: DEMO_MODE ? loaded || createSeed() : emptyDomain,
+  reducers: { replaced: (_state, action) => action.payload },
+})
+function readSession() {
+  try { return DEMO_MODE ? sessionStorage.getItem(SESSION_KEY) : null } catch { return null }
+}
+const sessionSlice = createSlice({
+  name: 'session', initialState: { userId: readSession() },
+  reducers: { changed: (state, action) => { state.userId = action.payload } },
+})
+const themeSlice = createSlice({
+  name: 'theme', initialState: { resolved: 'light', preference: null },
+  reducers: { changed: (_state, action) => action.payload },
+})
+export const themeChanged = themeSlice.actions.changed
+export const store = configureStore({
+  reducer: { domain: domainSlice.reducer, session: sessionSlice.reducer, auth: authSlice.reducer, theme: themeSlice.reducer },
+  // Demo records contain simulated passwords/tokens; never expose them in DevTools.
+  devTools: false,
+})
+const channel = DEMO_MODE && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('fairconnect') : null
 const eventListeners = new Set()
 
 function reloadFromStorage(event) {
   const next = load()
   if (next) {
-    state = next
-    notify()
+    store.dispatch(domainSlice.actions.replaced(next))
   }
   if (event) eventListeners.forEach((l) => l(event))
 }
 channel?.addEventListener('message', (e) => reloadFromStorage(e.data?.event))
 window.addEventListener('storage', (e) => {
-  if (e.key === KEY) reloadFromStorage()
+  if (DEMO_MODE && e.key === KEY) reloadFromStorage()
 })
 
 function commit(mutator, event) {
-  const draft = structuredClone(state)
+  const draft = structuredClone(getState())
   const result = mutator(draft)
-  state = draft
-  localStorage.setItem(KEY, JSON.stringify(state))
-  notify()
+  store.dispatch(domainSlice.actions.replaced(draft))
+  try { localStorage.setItem(KEY, JSON.stringify(getState())) } catch { /* in-memory demo */ }
   channel?.postMessage({ type: 'sync', event })
   if (event) eventListeners.forEach((l) => l(event, true))
   return result
 }
 
 export function getState() {
-  return state
+  return store.getState().domain
 }
 export function useStore() {
-  return useSyncExternalStore(
-    (l) => (listeners.add(l), () => listeners.delete(l)),
-    () => state,
-  )
+  return useSelector((state) => state.domain)
 }
 /** Subscribe to domain events (fired locally and from other tabs). */
 export function onStoreEvent(fn) {
@@ -180,23 +202,19 @@ export function onStoreEvent(fn) {
 }
 
 // ---------- session (per tab) ----------
-const sessionListeners = new Set()
-let sessionUserId = sessionStorage.getItem(SESSION_KEY)
 function setSession(userId) {
-  sessionUserId = userId
-  if (userId) sessionStorage.setItem(SESSION_KEY, userId)
-  else sessionStorage.removeItem(SESSION_KEY)
-  sessionListeners.forEach((l) => l())
+  store.dispatch(sessionSlice.actions.changed(userId))
+  try {
+    if (userId) sessionStorage.setItem(SESSION_KEY, userId)
+    else sessionStorage.removeItem(SESSION_KEY)
+  } catch { /* in-memory session */ }
 }
 export function getSessionUser() {
-  return state.users.find((u) => u.id === sessionUserId) || null
+  return getState().users.find((u) => u.id === store.getState().session.userId) || null
 }
 export function useSession() {
   const s = useStore()
-  const id = useSyncExternalStore(
-    (l) => (sessionListeners.add(l), () => sessionListeners.delete(l)),
-    () => sessionUserId,
-  )
+  const id = useSelector((state) => state.session.userId)
   const user = s.users.find((u) => u.id === id) || null
   return {
     user,
@@ -327,7 +345,7 @@ function handleExistingSignup(d, existing) {
 export function stallFor(s, fairId, companyId) {
   return s.stalls.find((st) => st.fairId === fairId && st.companyId === companyId) || null
 }
-export function currentFair(s = state) {
+export function currentFair(s = getState()) {
   return s.fairs.find((f) => f.status === 'live') || s.fairs.find((f) => f.status === 'upcoming') || s.fairs[0]
 }
 
@@ -335,8 +353,8 @@ export function currentFair(s = state) {
  * Validates a share request. Student identity comes from the session only —
  * never from the QR payload or request body.
  */
-export function validateShare(companyId, fairId, code, s = state) {
-  const user = s.users.find((u) => u.id === sessionUserId)
+export function validateShare(companyId, fairId, code, s = getState()) {
+  const user = s.users.find((u) => u.id === store.getState().session.userId)
   const fair = s.fairs.find((f) => f.id === fairId)
   const company = s.companies.find((c) => c.id === companyId)
   if (!fair || !company || !fair.companyIds.includes(companyId)) return fail('invalid', 'This QR code is not recognised for any fair.')
@@ -392,9 +410,9 @@ function requireRecruiterInteraction(d, interactionId) {
 }
 
 // ---------- actions ----------
-export const actions = {
+const demoActions = {
   login(email, password) {
-    const user = state.users.find((u) => u.email.toLowerCase() === normEmail(email))
+    const user = getState().users.find((u) => u.email.toLowerCase() === normEmail(email))
     if (!user || user.password !== password) {
       if (isPrivileged(user))
         commit((d) => superAudit(d, 'auth.login_failed', 'Sign-in failed (wrong password)', { actor: ANON, category: 'auth', outcome: 'failure', target: user.email, targetId: user.id }))
@@ -413,7 +431,7 @@ export const actions = {
   },
   /** Demo persona switch. Unverified accounts never get a session; the caller routes them to the inbox page. */
   loginAs(userId) {
-    const user = state.users.find((u) => u.id === userId)
+    const user = getState().users.find((u) => u.id === userId)
     if (!user) return null
     if (isEmailVerified(user)) {
       recordSignIn(userId, { method: 'demo_switch' })
@@ -432,15 +450,15 @@ export const actions = {
   registerStudent({ name, email, password, rollNo, department }) {
     const mail = normEmail(email)
     const domain = mail.split('@')[1]
-    if (!state.university.domains.includes(domain))
-      return fail('domain', `Use your university email (${state.university.domains.map((d) => '@' + d).join(' or ')}). Personal emails aren\u2019t accepted.`)
-    const existing = state.users.find((u) => u.email.toLowerCase() === mail)
+    if (!getState().university.domains.includes(domain))
+      return fail('domain', `Use your university email (${getState().university.domains.map((d) => '@' + d).join(' or ')}). Personal emails aren\u2019t accepted.`)
+    const existing = getState().users.find((u) => u.email.toLowerCase() === mail)
     if (existing) {
       commit((d) => handleExistingSignup(d, d.users.find((u) => u.id === existing.id)))
       return { ok: true, email: mail }
     }
     const roll = normRoll(rollNo)
-    if (state.students.some((st) => normRoll(st.rollNo) === roll))
+    if (getState().students.some((st) => normRoll(st.rollNo) === roll))
       return fail('roll_taken', 'This roll number is already registered. Sign in, or contact Career Services.')
     const [, term, yy] = roll.match(/-([FS])(\d{2})-/) || []
     commit((d) => {
@@ -462,7 +480,7 @@ export const actions = {
   },
   registerRecruiter({ companyName, industry, city, website, name, title, email, password }) {
     const mail = normEmail(email)
-    const existing = state.users.find((u) => u.email.toLowerCase() === mail)
+    const existing = getState().users.find((u) => u.email.toLowerCase() === mail)
     if (existing) {
       commit((d) => handleExistingSignup(d, d.users.find((u) => u.id === existing.id)))
       return { ok: true, email: mail }
@@ -480,15 +498,15 @@ export const actions = {
   },
   /** Issues a fresh link for an unverified account (max 3 per hour). Always answers `{ ok: true }`. */
   resendVerification(email) {
-    const user = state.users.find((u) => u.email.toLowerCase() === normEmail(email))
+    const user = getState().users.find((u) => u.email.toLowerCase() === normEmail(email))
     if (!user || isEmailVerified(user)) return { ok: true }
-    if (issuesInLastHour(state, user.id) >= RESEND_LIMIT_PER_HOUR) return { ok: true, throttled: true }
+    if (issuesInLastHour(getState(), user.id) >= RESEND_LIMIT_PER_HOUR) return { ok: true, throttled: true }
     commit((d) => issueVerifyToken(d, d.users.find((u) => u.id === user.id)))
     return { ok: true }
   },
   /** Career Services can resend the link. This proves email ownership only — it approves nothing. */
   adminResendVerification(studentId) {
-    const user = userForStudent(state, studentId)
+    const user = userForStudent(getState(), studentId)
     if (!user) return fail('not_found', 'Student not found.')
     if (isEmailVerified(user)) return fail('ALREADY_VERIFIED', 'This student has already verified their email.')
     commit((d) => {
@@ -499,8 +517,8 @@ export const actions = {
   },
   /** Consumes a verification link. Never creates a session — the student signs in afterwards. */
   consumeEmailToken(token) {
-    const t = token && state.emailTokens.find((x) => x.token === token)
-    const user = t && state.users.find((u) => u.id === t.userId)
+    const t = token && getState().emailTokens.find((x) => x.token === token)
+    const user = t && getState().users.find((u) => u.id === t.userId)
     if (!t || !user) return fail('TOKEN_INVALID', 'This link isn\u2019t valid.')
     if (t.usedAt || isEmailVerified(user)) return fail('ALREADY_VERIFIED', 'Your email is already verified.', { email: user.email, role: user.role })
     if (t.supersededAt) return fail('TOKEN_SUPERSEDED', 'A newer link was sent.', { email: user.email })
@@ -544,10 +562,10 @@ export const actions = {
   checkIn(fairId) {
     const user = getSessionUser()
     if (user?.role !== 'student') return fail('not_student', 'Only students check in at the gate.')
-    const fair = state.fairs.find((f) => f.id === fairId)
+    const fair = getState().fairs.find((f) => f.id === fairId)
     if (!fair) return fail('invalid', 'Unknown fair.')
     if (fair.status === 'ended' || fair.status === 'archived') return fail('ended', 'This fair has ended.')
-    const existing = state.checkins.find((c) => c.fairId === fairId && c.studentId === user.studentId)
+    const existing = getState().checkins.find((c) => c.fairId === fairId && c.studentId === user.studentId)
     if (existing) return fail('already', 'You are already checked in.', { checkin: existing })
     const c = commit((d) => {
       const ci = { id: uid('ci'), fairId, studentId: user.studentId, at: now() }
@@ -558,9 +576,9 @@ export const actions = {
   },
   respondToInvite(interviewId, slotId) {
     const user = getSessionUser()
-    const iv = state.interviews.find((i) => i.id === interviewId)
+    const iv = getState().interviews.find((i) => i.id === interviewId)
     if (!iv || iv.studentId !== user?.studentId) return fail('forbidden', 'Not your interview.')
-    const slot = state.slots.find((s) => s.id === slotId)
+    const slot = getState().slots.find((s) => s.id === slotId)
     if (!slot || (slot.interviewId && slot.interviewId !== iv.id)) return fail('taken', 'That slot was just taken. Pick another one.')
     commit((d) => {
       const i = d.interviews.find((x) => x.id === interviewId)
@@ -634,7 +652,7 @@ export const actions = {
     }, { type: 'interview' })
   },
   scheduleInterview(interactionId, slotId, { mode = 'in-person' } = {}) {
-    const slot = state.slots.find((s) => s.id === slotId)
+    const slot = getState().slots.find((s) => s.id === slotId)
     if (!slot || slot.interviewId) return fail('taken', 'That slot is already booked. Choose another.')
     return commit((d) => {
       const ix = requireRecruiterInteraction(d, interactionId)
@@ -705,7 +723,7 @@ export const actions = {
   },
   requestQrRegeneration(fairId) {
     const user = getSessionUser()
-    const company = state.companies.find((c) => c.id === user.companyId)
+    const company = getState().companies.find((c) => c.id === user.companyId)
     commit((d) => pushNote(d, 'admin', `${company.name} requested a new stall QR`, 'Review on the stall assignment page.', `/admin/fairs/${fairId}/stalls`, 'stall'))
   },
   inviteTeammate(name, email) {
@@ -732,7 +750,7 @@ export const actions = {
     }, { type: 'company' })
   },
   assignStall(fairId, number, companyId) {
-    const conflict = companyId && state.stalls.find((s) => s.fairId === fairId && s.companyId === companyId && s.number !== number)
+    const conflict = companyId && getState().stalls.find((s) => s.fairId === fairId && s.companyId === companyId && s.number !== number)
     return commit((d) => {
       if (conflict) {
         const old = d.stalls.find((s) => s.id === conflict.id)
@@ -794,10 +812,10 @@ export const actions = {
    * `zone` is an existing zone id, or NEW_ZONE together with `newZoneLabel`.
    */
   addStallSlots(fairId, { count, zone, newZoneLabel } = {}) {
-    const fair = state.fairs.find((f) => f.id === fairId)
+    const fair = getState().fairs.find((f) => f.id === fairId)
     if (!fair) return fail('invalid', 'This fair no longer exists.')
     if (fair.status === 'archived') return fail('read_only', 'This fair is archived \u2014 stalls and QR codes are read-only.')
-    const current = state.stalls.filter((st) => st.fairId === fairId).length
+    const current = getState().stalls.filter((st) => st.fairId === fairId).length
     const remaining = STALL_LIMITS.max - current
     const n = Number(count)
     if (!Number.isInteger(n) || n < 1 || n > remaining)
@@ -846,7 +864,7 @@ export const actions = {
   setUserStatus(userId, status) {
     // University Admins manage students and recruiters only; administrators are managed by the Super Admin.
     const actor = getSessionUser()
-    const target = state.users.find((x) => x.id === userId)
+    const target = getState().users.find((x) => x.id === userId)
     if (actor?.role !== 'admin' || actor.status !== 'active') return fail('FORBIDDEN', 'Only University Admins can change user status.')
     if (!target || (target.role !== 'student' && target.role !== 'recruiter')) return fail('FORBIDDEN', 'Administrators are managed by the Super Admin.')
     commit((d) => {
@@ -865,8 +883,8 @@ export const actions = {
     const cleanName = (name || '').trim()
     if (cleanName.length < 2 || cleanName.length > 80) return fail('VALIDATION_ERROR', 'Enter the full name (2\u201380 characters).', { field: 'name' })
     if (!isAdminEmail(mail)) return fail('EMAIL_DOMAIN_NOT_ALLOWED', `Administrators must use a ${adminDomainsLabel} email.`, { field: 'email' })
-    if (state.users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.', { field: 'email' })
-    const open = state.adminInvitations.find((i) => i.email === mail && inviteStatus(i) === 'pending')
+    if (getState().users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.', { field: 'email' })
+    const open = getState().adminInvitations.find((i) => i.email === mail && inviteStatus(i) === 'pending')
     if (open) return fail('INVITATION_PENDING', 'An invitation to this email is already pending.', { invitationId: open.id })
     return commit((d) => {
       const at = now()
@@ -887,12 +905,12 @@ export const actions = {
   /** Issues a new token (the previous link stops working) and a fresh 72-hour expiry. */
   resendAdminInvitation(id, { tokenHash, link }) {
     if (!activeSuper()) return fail('FORBIDDEN', 'Only the Super Admin can resend invitations.')
-    const inv = state.adminInvitations.find((i) => i.id === id)
+    const inv = getState().adminInvitations.find((i) => i.id === id)
     if (!inv) return fail('NOT_FOUND', 'Invitation not found.')
     const st = inviteStatus(inv)
     if (st === 'accepted') return fail('INVITATION_NOT_PENDING', 'This invitation was already accepted.')
     if (st === 'revoked') return fail('INVITATION_NOT_PENDING', 'This invitation was revoked. Send a new invitation instead.')
-    if (state.users.some((u) => u.email.toLowerCase() === inv.email)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.')
+    if (getState().users.some((u) => u.email.toLowerCase() === inv.email)) return fail('EMAIL_IN_USE', 'Someone already has a FairConnect account with this email.')
     const wait = resendCooldownLeft(inv)
     if (wait > 0) return fail('RESEND_COOLDOWN', `Wait ${wait}s before resending.`, { retryIn: wait })
     if (resendsToday(inv) >= INVITE_MAX_RESENDS_PER_DAY) return fail('RATE_LIMITED', `This invitation was resent ${INVITE_MAX_RESENDS_PER_DAY} times today. Try again tomorrow.`)
@@ -909,7 +927,7 @@ export const actions = {
   revokeAdminInvitation(id, reason = '') {
     const actor = activeSuper()
     if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can revoke invitations.')
-    const inv = state.adminInvitations.find((i) => i.id === id)
+    const inv = getState().adminInvitations.find((i) => i.id === id)
     if (!inv) return fail('NOT_FOUND', 'Invitation not found.')
     if (inviteStatus(inv) !== 'pending') return fail('INVITATION_NOT_PENDING', 'Only pending invitations can be revoked.')
     const why = reason.trim().slice(0, SUSPEND_REASON.max)
@@ -922,13 +940,13 @@ export const actions = {
   },
   /** Public: what the invitation link points at. Only the holder of the raw token can reach these answers. */
   inspectAdminInvitation(tokenHash) {
-    const inv = tokenHash && state.adminInvitations.find((i) => i.tokenHash === tokenHash)
+    const inv = tokenHash && getState().adminInvitations.find((i) => i.tokenHash === tokenHash)
     if (!inv) return fail('INVITE_INVALID', 'This invitation link isn\u2019t valid.')
     const st = inviteStatus(inv)
     if (st === 'accepted') return fail('INVITE_ALREADY_ACCEPTED', 'This invitation has already been accepted.', { email: inv.email })
     if (st === 'revoked') return fail('INVITE_REVOKED', 'This invitation was withdrawn.')
     if (st === 'expired') return fail('INVITE_EXPIRED', 'This invitation has expired.')
-    const by = state.users.find((u) => u.id === inv.invitedBy)
+    const by = getState().users.find((u) => u.id === inv.invitedBy)
     return { ok: true, invitation: { name: inv.name, email: inv.email, expiresAt: inv.expiresAt, invitedByName: by?.name || 'The Super Admin' } }
   },
   /** Public: creates the University Admin account. The role is fixed here, never taken from input. No session is created. */
@@ -939,7 +957,7 @@ export const actions = {
     if (cleanName.length < 2 || cleanName.length > 80) return fail('VALIDATION_ERROR', 'Enter your full name (2\u201380 characters).', { field: 'name' })
     if ((password || '').length < ADMIN_PASSWORD_MIN) return fail('VALIDATION_ERROR', `Use at least ${ADMIN_PASSWORD_MIN} characters.`, { field: 'password' })
     const mail = check.invitation.email
-    if (state.users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.')
+    if (getState().users.some((u) => u.email.toLowerCase() === mail)) return fail('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.')
     commit((d) => {
       const inv = d.adminInvitations.find((i) => i.tokenHash === tokenHash)
       const at = now()
@@ -955,7 +973,7 @@ export const actions = {
   suspendAdmin(userId, reason) {
     const actor = activeSuper()
     if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can suspend administrators.')
-    const target = state.users.find((u) => u.id === userId)
+    const target = getState().users.find((u) => u.id === userId)
     if (!target || target.role !== 'admin') return fail('NOT_FOUND', 'Administrator not found.')
     if (target.id === actor.id) return fail('CANNOT_MODIFY_SELF', 'You can\u2019t change your own account status.')
     if (target.status === 'suspended') return fail('INVALID_STATUS_TRANSITION', `${target.name} is already suspended.`)
@@ -972,7 +990,7 @@ export const actions = {
   reactivateAdmin(userId) {
     const actor = activeSuper()
     if (!actor) return fail('FORBIDDEN', 'Only the Super Admin can reactivate administrators.')
-    const target = state.users.find((u) => u.id === userId)
+    const target = getState().users.find((u) => u.id === userId)
     if (!target || target.role !== 'admin') return fail('NOT_FOUND', 'Administrator not found.')
     if (target.status !== 'suspended') return fail('INVALID_STATUS_TRANSITION', `${target.name} is not suspended.`)
     commit((d) => {
@@ -985,7 +1003,7 @@ export const actions = {
     return { ok: true }
   },
   adminCheckIn(fairId, studentId) {
-    if (state.checkins.some((c) => c.fairId === fairId && c.studentId === studentId)) return
+    if (getState().checkins.some((c) => c.fairId === fairId && c.studentId === studentId)) return
     commit((d) => d.checkins.push({ id: uid('ci'), fairId, studentId, at: now() }), { type: 'checkin' })
   },
   updateUniversity(patch) {
@@ -1018,18 +1036,24 @@ export const actions = {
       Object.keys(d).forEach((k) => delete d[k])
       Object.assign(d, fresh)
     }, { type: 'reset' })
-    if (user && !state.users.some((u) => u.id === user.id)) setSession(null)
+    if (user && !getState().users.some((u) => u.id === user.id)) setSession(null)
   },
   simulateScan(companyId = 'arb') {
-    const fair = state.fairs.find((f) => f.status === 'live')
+    const fair = getState().fairs.find((f) => f.status === 'live')
     if (!fair) return fail('not_live', 'Set the fair to Live first.')
-    const stall = stallFor(state, fair.id, companyId)
+    const stall = stallFor(getState(), fair.id, companyId)
     if (!stall || stall.qr.status !== 'active') return fail('no_qr', 'That company has no active stall QR.')
-    const taken = new Set(state.interactions.filter((i) => i.fairId === fair.id && i.companyId === companyId).map((i) => i.studentId))
-    const pool = state.students.filter((s) => isShareReady(state, s) && !taken.has(s.id) && s.id !== 'st1' && !s.privacy.hiddenFairs.includes(fair.id))
+    const taken = new Set(getState().interactions.filter((i) => i.fairId === fair.id && i.companyId === companyId).map((i) => i.studentId))
+    const pool = getState().students.filter((s) => isShareReady(getState(), s) && !taken.has(s.id) && s.id !== 'st1' && !s.privacy.hiddenFairs.includes(fair.id))
     if (!pool.length) return fail('empty', 'Every eligible student has already visited this stall.')
     const student = pool[Math.floor(Math.random() * pool.length)]
     const ix = commit((d) => createInteraction(d, student.id, companyId, fair.id), { type: 'interaction', companyId, studentId: student.id })
     return { ok: true, interaction: ix, student }
   },
 }
+
+// No local mutation or demo sign-in may impersonate a live backend operation.
+export const actions = Object.fromEntries(Object.entries(demoActions).map(([name, action]) => [
+  name, (...args) => DEMO_MODE || name === 'logout' ? action(...args) :
+    { ok: false, code: 'UNAVAILABLE', message: 'This feature is not available yet.' },
+]))
