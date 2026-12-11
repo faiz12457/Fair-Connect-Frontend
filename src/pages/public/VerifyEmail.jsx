@@ -179,12 +179,12 @@ function TokenResult({ token }) {
     <div role="status" aria-live="polite">
       <IconTile tone={r.tone} size="lg"><Icon className={cx('size-5', r.spin && 'animate-spin')} /></IconTile>
       <h1 className="mt-5 text-[28px] font-bold">{r.title}</h1>
-      {key === 'ok' && <p className="mt-2 text-[15px] text-ink-600">Your email <span className="font-semibold break-words text-ink-900">{result.email}</span> is verified. {AUTH_MODE === 'demo' ? 'You can now sign in.' : 'Sign-in will be available soon.'}</p>}
+      {key === 'ok' && <p className="mt-2 text-[15px] text-ink-600">Your email <span className="font-semibold break-words text-ink-900">{result.email}</span> is verified. You can now sign in.</p>}
       {r.body && <p className="mt-2 text-[15px] text-ink-600">{r.body}</p>}
       <div className="mt-8 space-y-3">
         {(result?.code === 'NETWORK' || result?.code === 'INVALID_RESPONSE' || result?.status >= 500) && <Button size="lg" className="w-full" onClick={run}>Retry verification</Button>}
         {canResend && <RequestLink initialEmail={result?.email || pendingEmail()} />}
-        {key !== 'verifying' && <Button size="lg" variant="secondary" className="w-full" to="/login">Continue to sign in</Button>}
+        {key !== 'verifying' && <Button size="lg" variant="secondary" className="w-full" to={key === 'ok' ? '/login?verified=1' : '/login'} state={{ email: result?.email || pendingEmail() }}>Continue to sign in</Button>}
       </div>
     </div>
   )

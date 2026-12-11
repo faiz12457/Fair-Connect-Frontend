@@ -14,6 +14,7 @@ import RegisterStudent from "@/pages/public/RegisterStudent"
 import RegisterRecruiter from "@/pages/public/RegisterRecruiter"
 import VerifyEmail from "@/pages/public/VerifyEmail"
 import ForgotPassword from "@/pages/public/ForgotPassword"
+import ResetPassword from "@/pages/public/ResetPassword"
 import AcceptInvite from "@/pages/public/AcceptInvite"
 import ErrorPage from "@/pages/public/ErrorPage"
 
@@ -120,7 +121,8 @@ export const router = createBrowserRouter(
         { path: "/register/student", element: <RegisterStudent /> },
         { path: "/register/recruiter", element: DEMO_MODE ? <RegisterRecruiter /> : <FeatureUnavailable title="Recruiter registration is not available yet" /> },
         { path: "/verify-email", element: <VerifyEmail /> },
-        { path: "/forgot-password", element: DEMO_MODE ? <ForgotPassword /> : <FeatureUnavailable title="Password reset is not available yet" /> },
+        { path: "/forgot-password", element: <ForgotPassword /> },
+        { path: "/reset-password", element: <ResetPassword /> },
         { path: "/accept-invite", element: DEMO_MODE ? <AcceptInvite /> : <FeatureUnavailable title="Administrator invitations are not available yet" /> },
         { path: "/c/:companyId/:fairId", element: <ShareConsent /> },
         { path: "/fair/:fairId/checkin", element: <CheckIn /> },

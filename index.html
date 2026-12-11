@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="<!-- figma:lang -->">
+<html>
   <head>
-    <!-- figma:head-start -->
+ 
     <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" />
     <style>html{background:#fff}html.dark{background:#0a1222}</style>
     <script>
-      // Apply the saved (or OS) colour theme before first paint to avoid a wrong-theme flash.
+      
       (function () {
         var t = null
         try { t = localStorage.getItem('fairconnect-theme') } catch (e) {}
@@ -20,13 +21,13 @@
         if (m) m.setAttribute('content', t === 'dark' ? '#0a1222' : '#ffffff')
       })()
     </script>
-    <title><!-- figma:title --></title>
-    <!-- figma:head-end -->
+    <title>FairConnect</title>
+    
   </head>
   <body>
-    <!-- figma:body-start -->
+    
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-    <!-- figma:body-end -->
+    
   </body>
 </html>

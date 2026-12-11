@@ -52,6 +52,13 @@ export const forgotSchema = Yup.object({
     .required("Email is required."),
 })
 
+export const resetPasswordSchema = Yup.object({
+  password: password8().test('utf8-limit', 'Password must not exceed 72 UTF-8 bytes.',
+    (value) => new TextEncoder().encode(value || '').length <= 72),
+  confirmPassword: Yup.string().required('Confirm your new password.')
+    .oneOf([Yup.ref('password')], 'Passwords must match.'),
+})
+
 export const WEBSITE_RE = /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i
 export const optionalUrl = (msg = "Enter a valid URL.") =>
   Yup.string()

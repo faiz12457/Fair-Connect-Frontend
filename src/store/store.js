@@ -1,7 +1,7 @@
 import { configureStore, createSlice } from '@reduxjs/toolkit'
 import { useSelector } from 'react-redux'
 import { DEMO_MODE } from '@/lib/config'
-import { authSlice } from './authSlice'
+import { authSlice, authActions } from './authSlice'
 import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
 import { uid } from '@/lib/format'
@@ -210,14 +210,18 @@ function setSession(userId) {
   } catch { /* in-memory session */ }
 }
 export function getSessionUser() {
+  if (!DEMO_MODE) return store.getState().auth.user
   return getState().users.find((u) => u.id === store.getState().session.userId) || null
 }
 export function useSession() {
   const s = useStore()
   const id = useSelector((state) => state.session.userId)
-  const user = s.users.find((u) => u.id === id) || null
+  const auth = useSelector((state) => state.auth)
+  const user = DEMO_MODE ? s.users.find((u) => u.id === id) || null : auth.user
   return {
     user,
+    expiresAt: auth.expiresAt,
+    signOutReason: auth.signOutReason,
     student: user?.studentId ? s.students.find((st) => st.id === user.studentId) : null,
     company: user?.companyId ? s.companies.find((c) => c.id === user.companyId) : null,
   }
@@ -440,6 +444,10 @@ const demoActions = {
     return user
   },
   logout() {
+    if (!DEMO_MODE) {
+      store.dispatch(authActions.signedOut())
+      return
+    }
     const u = getSessionUser()
     if (isPrivileged(u) && u.status === 'active')
       commit((d) => superAudit(d, 'auth.logout', 'Signed out', { actor: u, category: 'auth', target: u.email, targetId: u.id }))

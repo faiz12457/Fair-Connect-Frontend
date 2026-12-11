@@ -1,3 +1,4 @@
+import { DEMO_MODE } from '@/lib/config'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { LogOut, Menu, X, ChevronDown } from 'lucide-react'
@@ -54,7 +55,7 @@ export default function DashboardShell({ nav, user, subtitle, notifTo, notifHref
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center border-b border-line px-5"><Logo to={homeTo} size="sm" /></div>
         <NavItems nav={nav} />
-        <div className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-400">University of Lahore · Demo workspace<br />Illustrative data — not real hiring data.</div>
+        <div className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-400">{DEMO_MODE ? <>University of Lahore &middot; Demo workspace<br />Illustrative data &mdash; not real hiring data.</> : <>University of Lahore &middot; FairConnect</>}</div>
       </aside>
       {/* Sidebar mobile */}
       {mobileOpen && (
@@ -83,7 +84,7 @@ export default function DashboardShell({ nav, user, subtitle, notifTo, notifHref
             {topLeft}
           </div>
           <div className="hidden sm:flex"><ThemeToggle /></div>
-          <NotificationBell to={notifTo} allHref={notifHref} />
+          {notifTo && <NotificationBell to={notifTo} allHref={notifHref} />}
           <div className="relative">
             <button onClick={() => setMenu((m) => !m)} className="flex items-center gap-2.5 rounded-[10px] py-1 pr-2 pl-1 hover:bg-surface-muted" aria-haspopup="menu" aria-expanded={menu}>
               <Avatar name={user.name} size="sm" tint="brand" />

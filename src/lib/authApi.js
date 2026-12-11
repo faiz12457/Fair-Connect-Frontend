@@ -3,8 +3,12 @@ import { authActions } from '@/store/authSlice'
 import { DEMO_MODE } from '@/lib/config'
 import { postAuth } from '@/lib/http'
 import { sha256Hex } from '@/lib/adminInvites'
+import { tokenExpiry } from '@/lib/session'
 
 export const AUTH_MODE = DEMO_MODE ? 'demo' : 'live'
+export const PASSWORD_RESET_MESSAGE = 'If an eligible account exists for this email, a password reset link will be sent.'
+export const forgotPassword = (email) => postAuth('/auth/forgot-password', { email: email.trim().toLowerCase() })
+export const resetPassword = ({ token, password }) => postAuth('/auth/reset-password', { token, password })
 export const RESEND_MESSAGE = 'If an unverified account exists for this email, a verification link will be sent.'
 
 /** Resend button cooldown, mirrored by the backend rate limit. */
@@ -25,6 +29,38 @@ async function demo(fn) {
 
 // Keep credentials and raw tokens in the request closure, never Redux action payloads.
 const inFlight = new Map()
+export function login({ email, password }) {
+  if (DEMO_MODE) return demo(() => actions.login(email.trim().toLowerCase(), password))
+  if (inFlight.has('login')) return inFlight.get('login')
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || password.length === 0) {
+    return Promise.resolve({ ok: false, code: 'VALIDATION', message: 'Email and password are required.' })
+  }
+  const mail = email.trim().toLowerCase()
+  store.dispatch(authActions.requestStarted('login'))
+  const promise = postAuth('/auth/login', { email: mail, password }).then((response) => {
+    let result = response
+    if (response.ok) {
+      const { accessToken, user, tokenType, expiresIn } = response
+      const expiresAt = typeof accessToken === 'string' ? tokenExpiry(accessToken, expiresIn) : null
+      const usable = response.status === 200 && typeof accessToken === 'string' && accessToken.length > 0 && !/\s/.test(accessToken)
+        && tokenType === 'Bearer' && user && typeof user === 'object'
+        && ['id', 'name', 'email', 'role'].every((key) => typeof user[key] === 'string' && user[key].trim().length > 0)
+        && user.emailVerified === true && (user.studentId == null || typeof user.studentId === 'string')
+        && Number.isFinite(expiresAt) && expiresAt > Date.now()
+      if (!usable) result = { ok: false, code: 'INVALID_RESPONSE', message: 'The server returned an unexpected sign-in response. Please try again.' }
+      else {
+        const account = { id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: user.emailVerified, studentId: user.studentId ?? null }
+        store.dispatch(authActions.signedIn({ user: account, accessToken, expiresAt }))
+        result = { ok: true, user: account }
+      }
+    }
+    store.dispatch(authActions.requestFinished({ operation: 'login', ok: result.ok, message: result.message }))
+    return result.ok ? result : { ...result, email: mail }
+  }).finally(() => inFlight.delete('login'))
+  inFlight.set('login', promise)
+  return promise
+}
+
 function request(operation, key, path, body) {
   if (inFlight.has(key)) return inFlight.get(key)
   store.dispatch(authActions.requestStarted(operation))

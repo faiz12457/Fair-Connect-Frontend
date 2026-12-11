@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useFormik } from 'formik'
 import { Link, useNavigate } from 'react-router'
 import AuthLayout from '@/components/shared/AuthLayout'
@@ -10,6 +11,7 @@ import { boolProps, fieldError, inputProps } from '@/lib/form'
 
 export default function RegisterStudent() {
   const submitting = useRef(false)
+  const [showPassword, setShowPassword] = useState(false)
   const s = useStore()
   const navigate = useNavigate()
   const formik = useFormik({
@@ -49,7 +51,20 @@ export default function RegisterStudent() {
             <Select {...inputProps(formik, 'department', 'd')}>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((d) => <option key={d}>{d}</option>)}</Select>
           </Field>
         </div>
-        <Field label="Password" error={errors.password} htmlFor="p"><Input {...inputProps(formik, 'password', 'p')} type="password" autoComplete="new-password" placeholder="At least 8 characters" /></Field>
+        <Field label="Password" error={errors.password} htmlFor="p">
+          <div className="relative">
+            <Input {...inputProps(formik, 'password', 'p')} type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="At least 8 characters" className="pr-12" />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-controls="p"
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-ink-400 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
+        </Field>
         <Field error={errors.agree}><Checkbox {...boolProps(formik, 'agree')} label="I agree to the FairConnect terms and understand a verification link will be sent to my university email." /></Field>
         <Button type="submit" size="lg" className="w-full" loading={formik.isSubmitting}>Create account</Button>
       </form>
