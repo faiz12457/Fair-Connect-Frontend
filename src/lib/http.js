@@ -1,15 +1,125 @@
 import { API_BASE_URL } from './config.js'
 import axios from 'axios'
 
-export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 20000,
-  headers: { 'Content-Type': 'application/json' },
-  withCredentials: false,
-  responseType: 'text',
-  // Express may return HTML. Parse only after inspecting Content-Type.
-  transformResponse: [(data) => data],
-  validateStatus: () => true,
+import { readToken, writeToken, usableToken, logoutBlocked, setLogoutBlocked } from './tokenStorage'
+
+const options = { baseURL: API_BASE_URL, timeout: 20000, withCredentials: true }
+export const publicAuthClient = axios.create(options)
+export const apiClient = axios.create(options)
+export const csrfConfig = { headers: { 'X-CSRF-Protection': '1' } }
+let generation = 0
+let blocked = logoutBlocked()
+let refreshPromise
+let refreshGeneration
+let cookieQueue = Promise.resolve()
+// Serialize cookie-changing operations so a late login/refresh cannot undo logout.
+export function cookieRequest(path, body, config = {}, client = publicAuthClient) {
+  const operation = generation
+  const request = cookieQueue.catch(() => {}).then(() => {
+    assertGeneration(operation)
+    return client.post(path, body, config)
+  })
+  cookieQueue = request.catch(() => {})
+  return request
+}
+let listener = () => {}
+export const observeAuth = (fn) => { listener = fn; return () => { listener = () => {} } }
+export const authGeneration = () => generation
+export const authBlocked = () => blocked
+export function invalidateAuth(reason = 'expired') {
+  generation++
+  blocked = true
+  setLogoutBlocked(true)
+  writeToken(null)
+  listener({ type: 'signedOut', reason })
+}
+export function beginLogin() {
+  blocked = true
+  listener({ type: 'signedOut', reason: null })
+  return ++generation
+}
+export function acceptLogin(token, operation) {
+  assertGeneration(operation)
+  writeToken(token)
+  blocked = false
+  setLogoutBlocked(false)
+}
+export function assertGeneration(operation) {
+  if (operation !== generation) throw new axios.CanceledError('Authentication changed.')
+}
+export const pendingRefresh = () => refreshPromise
+export function adoptStorageToken() {
+  generation++
+  blocked = logoutBlocked() || !readToken()
+}
+function restrictBackend(config) {
+  const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin
+  const backend = new URL(API_BASE_URL || '/', origin)
+  const target = new URL(axios.getUri(config), origin)
+  const prefix = backend.pathname.replace(/\/$/, '')
+  if (!['http:', 'https:'].includes(target.protocol) || target.origin !== backend.origin || target.username || target.password || !(target.pathname === prefix || target.pathname.startsWith(prefix + '/'))) throw new Error('Requests must use the configured backend.')
+  config.withCredentials = true
+  return config
+}
+publicAuthClient.interceptors.request.use((config) => {
+  restrictBackend(config)
+  config.headers.delete('Authorization')
+  return config
+})
+export function refreshAccessToken() {
+  if (blocked) return Promise.reject(new axios.CanceledError('Please sign in to continue.'))
+  if (refreshPromise && refreshGeneration === generation) return refreshPromise
+  refreshGeneration = generation
+  const operation = generation
+  const promise = (async () => {
+    try {
+      const response = await cookieRequest('/auth/refresh-token', undefined, csrfConfig)
+      assertGeneration(operation)
+      const data = response.data?.data
+      if (response.data?.success !== true || data?.tokenType !== 'Bearer' || !usableToken(data?.accessToken)) throw new Error('Invalid refresh response')
+      writeToken(data.accessToken)
+      return data.accessToken
+    } catch (error) {
+      assertGeneration(operation)
+      if ([401, 403].includes(error.response?.status)) invalidateAuth()
+      else if (!axios.isCancel(error)) listener({ type: 'connectionError' })
+      throw error
+    }
+  })().finally(() => { if (refreshPromise === promise) refreshPromise = undefined })
+  refreshPromise = promise
+  return promise
+}
+apiClient.interceptors.request.use(async (config) => {
+  restrictBackend(config)
+  if (config._logoutGeneration === generation && config.url === '/auth/logout-all' && blocked) return config
+  if (blocked) throw new axios.CanceledError('Please sign in to continue.')
+  const operation = config._authGeneration ?? generation
+  assertGeneration(operation)
+  config.signal?.throwIfAborted()
+  const token = usableToken(readToken()) ? readToken() : await refreshAccessToken()
+  assertGeneration(operation)
+  config.signal?.throwIfAborted()
+  config._authGeneration = operation
+  config._authToken = token
+  config.headers.set('Authorization', 'Bearer ' + token)
+  return config
+})
+apiClient.interceptors.response.use((response) => {
+  assertGeneration(response.config._authGeneration ?? response.config._logoutGeneration)
+  return response
+}, async (error) => {
+  const config = error.config
+  if (axios.isCancel(error) || !config || error.response?.status !== 401 || config._logoutGeneration != null) throw error
+  assertGeneration(config._authGeneration)
+  config.signal?.throwIfAborted()
+  if (config._authRetry) { invalidateAuth(); throw error }
+  config._authRetry = true
+  const latest = readToken()
+  const token = latest !== config._authToken && usableToken(latest) ? latest : await refreshAccessToken()
+  assertGeneration(config._authGeneration)
+  config.signal?.throwIfAborted()
+  config.headers.set('Authorization', 'Bearer ' + token)
+  return apiClient.request(config)
 })
 
 const fallback = (status) => {
@@ -40,11 +150,11 @@ export async function postAuth(path, body) {
     ? 'We could not reset your password. Try again, or request a new link.'
     : 'We could not request a reset link. Please try again.'
   try {
-    const response = await apiClient.post(path, body, { withCredentials: isLogin || isRecovery })
+    const response = await (isLogin ? cookieRequest : (url, data, config) => publicAuthClient.post(url, data, config))(path, body, { validateStatus: () => true })
     const contentType = response.headers['content-type'] || ''
     let json = null
     if (/\bapplication\/(?:[\w.-]+\+)?json\b/i.test(contentType)) {
-      try { json = JSON.parse(response.data) } catch { /* malformed response */ }
+      try { json = typeof response.data === 'string' ? JSON.parse(response.data) : response.data } catch { /* malformed response */ }
     }
     if (response.status < 200 || response.status >= 300 || json?.success === false) {
       if (isRecovery) {
@@ -80,3 +190,13 @@ export async function postAuth(path, body) {
     return { ok: false, code: 'NETWORK', message: 'Could not reach the server. Check your connection and try again. If you submitted registration, check your inbox before retrying.' }
   }
 }
+
+// Each module owns its clients; discard pending results when Vite replaces it.
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  generation++
+  blocked = true
+  listener = () => {}
+  publicAuthClient.interceptors.request.clear()
+  apiClient.interceptors.request.clear()
+  apiClient.interceptors.response.clear()
+})

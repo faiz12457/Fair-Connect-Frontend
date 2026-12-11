@@ -1,14 +1,14 @@
 import { DEMO_MODE } from '@/lib/config'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { login, rememberPendingEmail } from '@/lib/authApi'
-import { loginDestination } from '@/lib/session'
+import { bootstrapAuth, logout, loginDestination } from '@/lib/session'
 import { useFormik } from 'formik'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import AuthLayout from '@/components/shared/AuthLayout'
 import ResendButton from '@/components/shared/ResendButton'
 import { Button, Field, Input, Callout, Avatar } from '@/components/ui'
-import { actions } from '@/store/store'
+import { actions, useSession } from '@/store/store'
 import { loginSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
 
@@ -20,6 +20,7 @@ const DEMO = [
 ]
 
 export default function Login() {
+  const { user, bootstrap, connectionError, logoutError } = useSession()
   const submitting = useRef(false)
   const [showPassword, setShowPassword] = useState(false)
   const [params] = useSearchParams()
@@ -53,6 +54,9 @@ export default function Login() {
       }
     },
   })
+  useEffect(() => {
+    if (user && bootstrap === 'ready' && !connectionError) navigate(loginDestination(user, returnTo), { replace: true })
+  }, [user, bootstrap, connectionError, navigate, returnTo])
   const error = formik.status
 
   return (
@@ -94,11 +98,14 @@ export default function Login() {
 
       <div className="my-6 flex items-center gap-3 text-xs text-ink-400"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div></>}
 
+      {bootstrap === 'forbidden' && <Callout className="mt-5" tone="danger" title="Access denied">Your account does not have permission to access this resource.</Callout>}
+      {connectionError && <Callout className="mt-5" title={connectionError}><Button onClick={() => bootstrapAuth({ retry: true })}>Retry connection</Button></Callout>}
+      {logoutError && <Callout className="mt-5" tone="warning" title={logoutError.message}>{!logoutError.all && <Button onClick={() => logout()}>Retry server sign out</Button>}</Callout>}
       <form onSubmit={formik.handleSubmit} className="mt-6 space-y-4" noValidate aria-busy={formik.isSubmitting}>
         {error && error.code !== 'unverified' && <div role="alert"><Callout tone="danger" title={error.message} /></div>}
         {error?.code === 'unverified' && (
           <div role="alert"><Callout tone="warning" icon={Mail} title={error.message}>
-            <p>Verify <span className="font-semibold break-words">{error.email}</span> before signing in. Open your verification email or request a replacement below.</p>
+            <p>Verify <span className="font-semibold wrap-break">{error.email}</span> before signing in. Open your verification email or request a replacement below.</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <ResendButton email={error.email} size="sm" />
               <Link className="font-semibold underline" to="/verify-email" state={{ email: error.email }}>Open check-your-inbox page</Link>

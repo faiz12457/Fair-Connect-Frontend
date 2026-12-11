@@ -1,11 +1,15 @@
+import { useState } from 'react'
+import { logoutAll } from '@/lib/session'
 import { LayoutDashboard } from 'lucide-react'
 import DashboardShell from './DashboardShell'
-import { Badge, Card, PageHeader, Callout } from '@/components/ui'
+import { Badge, Card, PageHeader, Callout, Button } from '@/components/ui'
 import { homeFor } from '@/store/store'
 
 const labels = { student: 'Student', recruiter: 'Recruiter', admin: 'University Admin', super_admin: 'Super Admin' }
 
 export default function LiveAccountDashboard({ user }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
   const home = homeFor(user)
   const role = labels[user.role] || 'Account'
   return (
@@ -20,7 +24,9 @@ export default function LiveAccountDashboard({ user }) {
         </dl>
       </Card>
       <Callout className="mt-6" title="Your account is ready">Profile and career fair features are not available yet.</Callout>
-      <p className="mt-4 text-sm text-ink-600">Reloading this page requires signing in again. Sign out ends your session in this tab.</p>
+      <p className="mt-4 text-sm text-ink-600">Sign out removes credentials on this browser. Use sign out on all devices to invalidate previous tokens.</p>
+      <Button className="mt-4" loading={busy} onClick={async () => { setBusy(true); const result = await logoutAll(); setBusy(false); if (!result.ok) setError(result.message) }}>Sign out on all devices</Button>
+      {error && <Callout tone="danger" title={error} />}
     </DashboardShell>
   )
 }

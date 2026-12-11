@@ -1,9 +1,10 @@
 import { actions, store } from '@/store/store'
 import { authActions } from '@/store/authSlice'
 import { DEMO_MODE } from '@/lib/config'
-import { postAuth } from '@/lib/http'
+import { beginLogin, acceptLogin, assertGeneration, pendingRefresh, postAuth } from '@/lib/http'
 import { sha256Hex } from '@/lib/adminInvites'
-import { tokenExpiry } from '@/lib/session'
+import { bootstrapAuth, validUser } from '@/lib/session'
+import { usableToken } from '@/lib/tokenStorage'
 
 export const AUTH_MODE = DEMO_MODE ? 'demo' : 'live'
 export const PASSWORD_RESET_MESSAGE = 'If an eligible account exists for this email, a password reset link will be sent.'
@@ -36,27 +37,36 @@ export function login({ email, password }) {
     return Promise.resolve({ ok: false, code: 'VALIDATION', message: 'Email and password are required.' })
   }
   const mail = email.trim().toLowerCase()
+  const operation = beginLogin()
+  const refreshing = pendingRefresh()
   store.dispatch(authActions.requestStarted('login'))
-  const promise = postAuth('/auth/login', { email: mail, password }).then((response) => {
+  const promise = (async () => {
+    await refreshing?.catch(() => {})
+    assertGeneration(operation)
+    const response = await postAuth('/auth/login', { email: mail, password })
+    assertGeneration(operation)
     let result = response
     if (response.ok) {
-      const { accessToken, user, tokenType, expiresIn } = response
-      const expiresAt = typeof accessToken === 'string' ? tokenExpiry(accessToken, expiresIn) : null
-      const usable = response.status === 200 && typeof accessToken === 'string' && accessToken.length > 0 && !/\s/.test(accessToken)
-        && tokenType === 'Bearer' && user && typeof user === 'object'
-        && ['id', 'name', 'email', 'role'].every((key) => typeof user[key] === 'string' && user[key].trim().length > 0)
-        && user.emailVerified === true && (user.studentId == null || typeof user.studentId === 'string')
-        && Number.isFinite(expiresAt) && expiresAt > Date.now()
-      if (!usable) result = { ok: false, code: 'INVALID_RESPONSE', message: 'The server returned an unexpected sign-in response. Please try again.' }
-      else {
-        const account = { id: user.id, name: user.name, email: user.email, role: user.role, emailVerified: user.emailVerified, studentId: user.studentId ?? null }
-        store.dispatch(authActions.signedIn({ user: account, accessToken, expiresAt }))
-        result = { ok: true, user: account }
+      const { accessToken, user, tokenType } = response
+      if (response.status !== 200 || tokenType !== 'Bearer' || !usableToken(accessToken) || !validUser(user) || user.emailVerified !== true) {
+        result = { ok: false, code: 'INVALID_RESPONSE', message: 'The server returned an unexpected sign-in response. Please try again.' }
+      } else {
+        acceptLogin(accessToken, operation)
+        // Resolve identity from the authoritative current-user endpoint before routing.
+        await bootstrapAuth({ retry: true })
+        assertGeneration(operation)
+        const account = store.getState().auth.user
+        result = account ? { ok: true, user: account } : { ok: false, code: 'NETWORK', message: 'Signed in, but your account could not be loaded. Retry connecting below.' }
       }
     }
     store.dispatch(authActions.requestFinished({ operation: 'login', ok: result.ok, message: result.message }))
     return result.ok ? result : { ...result, email: mail }
-  }).finally(() => inFlight.delete('login'))
+  })().catch(() => {
+    const result = { ok: false, code: 'AUTH_CHANGED', message: 'Sign-in could not finish. Please try again.', email: mail }
+    store.dispatch(authActions.requestFinished({ operation: 'login', ok: false, message: result.message }))
+    return result
+  })
+    .finally(() => inFlight.delete('login'))
   inFlight.set('login', promise)
   return promise
 }

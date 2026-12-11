@@ -1,6 +1,7 @@
 import { configureStore, createSlice } from '@reduxjs/toolkit'
 import { useSelector } from 'react-redux'
 import { DEMO_MODE } from '@/lib/config'
+import { logout as logoutLive } from '@/lib/session'
 import { authSlice, authActions } from './authSlice'
 import { createSeed } from '@/data/seed'
 import { bestJobMatch } from '@/lib/match'
@@ -175,7 +176,7 @@ function reloadFromStorage(event) {
   if (event) eventListeners.forEach((l) => l(event))
 }
 channel?.addEventListener('message', (e) => reloadFromStorage(e.data?.event))
-window.addEventListener('storage', (e) => {
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => {
   if (DEMO_MODE && e.key === KEY) reloadFromStorage()
 })
 
@@ -220,7 +221,9 @@ export function useSession() {
   const user = DEMO_MODE ? s.users.find((u) => u.id === id) || null : auth.user
   return {
     user,
-    expiresAt: auth.expiresAt,
+    bootstrap: auth.bootstrap,
+    connectionError: auth.connectionError,
+    logoutError: auth.logoutError,
     signOutReason: auth.signOutReason,
     student: user?.studentId ? s.students.find((st) => st.id === user.studentId) : null,
     company: user?.companyId ? s.companies.find((c) => c.id === user.companyId) : null,

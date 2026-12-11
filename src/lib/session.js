@@ -1,25 +1,9 @@
 import { store, homeFor } from '@/store/store'
 import { authActions } from '@/store/authSlice'
-import { apiClient } from '@/lib/http'
-import { API_BASE_URL } from '@/lib/config'
-
-// Decoding exp is only for expiry UX, never signature verification.
-export function tokenExpiry(accessToken, expiresIn) {
-  try {
-    const segment = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const claims = JSON.parse(atob(segment))
-    if (typeof claims.exp === 'number' && Number.isFinite(claims.exp)) return claims.exp * 1000
-  } catch { /* fall back to the server's configured duration */ }
-  if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) return Date.now() + expiresIn * 1000
-  const match = typeof expiresIn === 'string' && expiresIn.trim().match(/^(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|seconds?|m|minutes?|h|hours?|d|days?|w|weeks?|y|years?)?$/i)
-  if (!match) return null
-  const unit = (match[2] || 'ms').toLowerCase()
-  const scale = unit.startsWith('ms') || unit.startsWith('millisecond') ? 1
-    : unit.startsWith('s') ? 1000 : unit.startsWith('m') ? 60000 : unit.startsWith('h') ? 3600000
-      : unit.startsWith('d') ? 86400000 : unit.startsWith('w') ? 604800000 : 31557600000
-  const expiresAt = Date.now() + Number(match[1]) * scale
-  return Number.isFinite(expiresAt) ? expiresAt : null
-}
+import { DEMO_MODE } from './config'
+import { apiClient, cookieRequest, csrfConfig, observeAuth, authGeneration, assertGeneration, authBlocked, invalidateAuth, pendingRefresh, refreshAccessToken, adoptStorageToken } from './http'
+import { readToken, usableToken, logoutBlocked } from './tokenStorage'
+export { tokenExpiry } from './tokenStorage'
 
 export function loginDestination(user, returnTo) {
   const fallback = homeFor(user)
@@ -34,51 +18,75 @@ export function loginDestination(user, returnTo) {
   } catch { return fallback }
 }
 
-export function expireSession() {
-  const { accessToken, expiresAt } = store.getState().auth
-  if (accessToken && expiresAt <= Date.now()) store.dispatch(authActions.signedOut('expired'))
+export const protectedRequest = (config) => apiClient.request(config)
+export const validUser = (user) => user && ['id', 'name', 'email'].every((key) => typeof user[key] === 'string' && user[key].trim()) && ['student', 'recruiter', 'admin', 'super_admin'].includes(user.role) && typeof user.emailVerified === 'boolean'
+let bootstrapPromise
+let bootstrapGeneration
+export function bootstrapAuth({ retry = false } = {}) {
+  if (DEMO_MODE || authBlocked()) return Promise.resolve()
+  if (bootstrapPromise && bootstrapGeneration === authGeneration()) return bootstrapPromise
+  bootstrapGeneration = authGeneration()
+  if (!retry && store.getState().auth.bootstrap === 'ready') return Promise.resolve()
+  const operation = authGeneration()
+  store.dispatch(authActions.bootstrapStarted())
+  const promise = (async () => {
+    try {
+      const response = await apiClient.get('/auth/me')
+      assertGeneration(operation)
+      const user = response.data?.data?.user
+      if (response.data?.success !== true || !validUser(user)) throw new Error('Invalid account response')
+      store.dispatch(authActions.signedIn({ user }))
+    } catch (error) {
+      if (operation === authGeneration() && !authBlocked()) {
+        store.dispatch(error.response?.status === 403 ? authActions.accessDenied() : authActions.connectionFailed())
+      }
+    }
+  })().finally(() => { if (bootstrapPromise === promise) bootstrapPromise = undefined })
+  bootstrapPromise = promise
+  return promise
 }
-
-// No refresh endpoint exists. Expiry clears memory and the route guard requests login.
-let expiryTimer
-let scheduledExpiry
-const scheduleExpiry = () => {
-  const { expiresAt } = store.getState().auth
-  if (expiresAt === scheduledExpiry) return
-  scheduledExpiry = expiresAt
-  clearTimeout(expiryTimer)
-  if (!expiresAt) return
-  const check = () => {
-    const remaining = expiresAt - Date.now()
-    if (remaining <= 0) expireSession()
-    else expiryTimer = setTimeout(check, Math.min(remaining, 2147483647))
+export async function logout(all = false) {
+  let token
+  if (all) {
+    try { token = usableToken(readToken()) ? readToken() : await refreshAccessToken() }
+    catch { return { ok: false, message: 'Could not authorize sign out on all devices. Please retry.' } }
   }
-  check()
+  const refreshing = pendingRefresh()
+  invalidateAuth('logout')
+  const operation = authGeneration()
+  bootstrapPromise = undefined
+  try {
+    await refreshing?.catch(() => {})
+    assertGeneration(operation)
+    const response = all
+      ? await cookieRequest('/auth/logout-all', undefined, { ...csrfConfig, headers: { ...csrfConfig.headers, Authorization: 'Bearer ' + token }, _logoutGeneration: operation }, apiClient)
+      : await cookieRequest('/auth/logout', undefined, csrfConfig)
+    assertGeneration(operation)
+    if (response.data?.success !== true) throw new Error('Invalid logout response')
+    store.dispatch(authActions.logoutResult(null))
+    return { ok: true }
+  } catch {
+    const message = all ? 'Signed out locally, but sign out on other devices was not confirmed. Sign in again to retry.' : 'Signed out locally, but the server cookie could not be cleared. Retry server sign out.'
+    if (operation === authGeneration()) store.dispatch(authActions.logoutResult({ message, all }))
+    return { ok: false, message }
+  }
 }
-const unsubscribe = store.subscribe(scheduleExpiry)
-window.addEventListener('focus', expireSession)
-document.addEventListener('visibilitychange', expireSession)
-if (import.meta.hot) import.meta.hot.dispose(() => {
-  unsubscribe()
-  clearTimeout(expiryTimer)
-  window.removeEventListener('focus', expireSession)
-  document.removeEventListener('visibilitychange', expireSession)
-})
-scheduleExpiry()
-
-// Reserved for actual protected endpoints when their contracts are available.
-// Public auth calls never carry a bearer token. Never use a global Axios header.
-export async function protectedRequest(config) {
-  expireSession()
-  const { accessToken } = store.getState().auth
-  if (!accessToken) throw new Error('Please sign in to continue.')
-  const backend = new URL(API_BASE_URL || '/', window.location.origin)
-  const target = new URL(apiClient.getUri(config), window.location.origin)
-  const prefix = backend.pathname.replace(/\/$/, '')
-  if (!['http:', 'https:'].includes(target.protocol) || target.origin !== backend.origin || target.username || target.password || !(target.pathname === prefix || target.pathname.startsWith(prefix + '/'))) {
-    throw new Error('Protected requests must use the configured backend.')
+export const logoutAll = () => logout(true)
+export function startAuthSync() {
+  if (DEMO_MODE || typeof window === 'undefined') return () => {}
+  const stop = observeAuth((event) => {
+    if (event.type === 'signedOut') store.dispatch(authActions.signedOut(event.reason))
+    if (event.type === 'connectionError') store.dispatch(authActions.connectionFailed())
+  })
+  const sync = (event) => {
+    if (!['accessToken', 'fc-auth-logged-out', null].includes(event.key)) return
+    adoptStorageToken()
+    bootstrapPromise = undefined
+    if (logoutBlocked() || !readToken()) store.dispatch(authActions.signedOut('logout'))
+    else void bootstrapAuth({ retry: true })
   }
-  const response = await apiClient.request({ ...config, headers: { ...config.headers, Authorization: `Bearer ${accessToken}` } })
-  if (response.status === 401 && store.getState().auth.accessToken === accessToken) store.dispatch(authActions.signedOut('expired'))
-  return response
+  window.addEventListener('storage', sync)
+  if (authBlocked()) store.dispatch(authActions.signedOut('logout'))
+  else void bootstrapAuth()
+  return () => { stop(); window.removeEventListener('storage', sync) }
 }

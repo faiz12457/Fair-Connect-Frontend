@@ -2,6 +2,7 @@ import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router"
 import { ToastContainer, Slide } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { DEMO_MODE } from "@/lib/config"
+import RequireRole from '@/components/shared/Guards'
 import FeatureUnavailable from "@/pages/public/FeatureUnavailable"
 import DemoPanel from "@/components/shared/DemoPanel"
 import PublicShell from "@/components/shared/PublicShell"
@@ -124,8 +125,8 @@ export const router = createBrowserRouter(
         { path: "/forgot-password", element: <ForgotPassword /> },
         { path: "/reset-password", element: <ResetPassword /> },
         { path: "/accept-invite", element: DEMO_MODE ? <AcceptInvite /> : <FeatureUnavailable title="Administrator invitations are not available yet" /> },
-        { path: "/c/:companyId/:fairId", element: <ShareConsent /> },
-        { path: "/fair/:fairId/checkin", element: <CheckIn /> },
+        { path: "/c/:companyId/:fairId", element: <RequireRole roles={["student"]}><ShareConsent /></RequireRole> },
+        { path: "/fair/:fairId/checkin", element: <RequireRole roles={["student"]}><CheckIn /></RequireRole> },
         { path: "/403", element: <ErrorPage code={403} /> },
 
         {
