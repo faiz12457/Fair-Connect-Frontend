@@ -32,7 +32,7 @@ Verified against `package.json`, `.mise.toml`, `vite.config.js`, and `src/index.
 | --- | --- | --- | --- |
 | Runtime / PM | Node.js / pnpm | Node `22`, pnpm `10.34.3` | Defined in `.mise.toml` |
 | Framework | `react`, `react-dom` | `^19.0.0` | `React.StrictMode` in `src/main.jsx` |
-| Build Tool | `vite`, `@vitejs/plugin-react` | `^8.0.5`, `^6.0.0` | Custom Figma Make Vite plugins in `vite.config.js` |
+| Build Tool | `vite`, `@vitejs/plugin-react` | `^8.0.5`, `^6.0.0` | React and Tailwind CSS plugins |
 | Routing | `react-router` | `^8.5.0` | Data router (`createBrowserRouter`, `RouterProvider`) |
 | Styling | `tailwindcss`, `@tailwindcss/vite` | `^4.0.0` | Tailwind CSS v4 CSS-first config in `src/index.css` |
 | Forms & Validation | `formik`, `yup` | `^2.4.9`, `^1.7.1` | Bound via helpers in `src/lib/form.js` & schemas in `src/lib/schemas.js` |
@@ -64,9 +64,9 @@ The application uses a **flat, client-side reactive store** with **role-segmente
 
 ```text
 Fair-Connect-Frontend/
-├── .figma/make/                # Figma Make build/dev/deploy scripts & site.json metadata
 ├── public/
-│   └── favicon.svg             # App icon
+│   ├── favicon.svg             # App icon
+│   └── robots.txt              # Crawler rules
 ├── src/
 │   ├── app/
 │   │   └── router.jsx          # Root layout (ScrollRestoration, ToastContainer, DemoPanel) + all routes
@@ -115,9 +115,8 @@ Fair-Connect-Frontend/
 │   ├── index.css               # Tailwind v4 setup, @theme tokens, dark palette, toast styles
 │   └── main.jsx                # ReactDOM root mount
 ├── index.html                  # Pre-paint theme detection script + #root mount
-├── jsconfig.json               # Path alias @/* -> ./src/*
 ├── package.json                # Dependencies and npm/pnpm scripts
-└── vite.config.js              # Vite configuration & Figma Make plugins
+└── vite.config.js              # Vite configuration
 ```
 
 ### Placement Conventions
@@ -554,8 +553,6 @@ Defined in `src/index.css` using **Tailwind CSS v4** (`@import 'tailwindcss';` a
 Only environment variable **names** referenced in code (`vite.config.js`, `src/app/router.jsx`, `src/lib/qr.js`, `src/pages/recruiter/StallQR.jsx`, `src/pages/super-admin/InvitationDrawer.jsx`):
 
 - `BASE_URL` (via `import.meta.env.BASE_URL` — Vite built-in, used for router `basename` and absolute QR/invite URL construction)
-- `FIGMA_PUBLIC_URL` (used in `vite.config.js` to compute Vite `base`)
-- `FIGMA_DEV_SERVER_HOST` (used in `vite.config.js` for `server.host` and `preview.host`, defaults to `'0.0.0.0'`)
 - `PORT` (used in `vite.config.js` for `server.port` and `preview.port`, defaults to `8443`)
 
 No `.env` files exist in the repository (`.env*` is gitignored).
@@ -577,9 +574,8 @@ Verified from `package.json`:
 
 ## 27. Build and Deployment
 
-- **Vite Build**: Outputs to `dist/`. When `mode === 'development'`, `vite.config.js` emits inline sourcemaps and disables minification; otherwise sourcemaps are disabled and minification is enabled.
-- **Path Alias**: `@/` resolves to `./src/` in both `vite.config.js` and `jsconfig.json`.
-- **Figma Make Integration**: `.figma/make/` contains shell wrappers (`dev`, `build`/`deploy`, `deploy-preview`, `format`, `install`) and `site.json` (injects SEO/OpenGraph/robots `noindex, nofollow` metadata via `figmaSiteConfiguration` in `vite.config.js`). The `/.figma/make/kit.html` route is served virtually in dev mode only (`apply: 'serve'` in `figmaMakeKitPlugin`).
+- **Vite Build**: Outputs to `dist/`. Page metadata is defined in `index.html`.
+- **Path Alias**: `@/` resolves to `./src/` in `vite.config.js`.
 - **Print Support**: `StallQR.jsx` opens a print popup window; `Reports.jsx` uses `window.print()`, with `src/lib/theme.js` temporarily forcing light mode on `beforeprint`.
 
 ---
