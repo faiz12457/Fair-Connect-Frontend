@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { motion, AnimatePresence } from 'motion/react'
-import { Search, Keyboard, CircleCheck, CameraOff, CalendarDays, ScanLine, ChevronUp } from 'lucide-react'
+import { Search, Keyboard, CircleCheck, CalendarDays, ScanLine, ChevronUp } from 'lucide-react'
 import { Button, Input, CompanyLogo, Card, EmptyState, Callout } from '@/components/ui'
 import { useStudent } from './common'
 import { useFormik } from 'formik'
@@ -16,7 +16,6 @@ export default function Scan() {
   const [sheet, setSheet] = useState(false)
   const [q, setQ] = useState('')
   const [detected, setDetected] = useState(null)
-  const [denied, setDenied] = useState(false)
   const codeForm = useFormik({
     initialValues: { code: '' },
     validationSchema: stallCodeSchema,
@@ -30,6 +29,7 @@ export default function Scan() {
   })
   const codeErr = fieldError(codeForm, 'code')
 
+  if (!fair) return <Card><EmptyState icon={CalendarDays} title="No active fair" /></Card>
   if (fair.status !== 'live')
     return (
       <div className="px-4 pt-5 lg:px-0 lg:pt-0">
@@ -56,17 +56,6 @@ export default function Scan() {
     <div className="relative min-h-[calc(100dvh-56px-72px)] overflow-hidden bg-navy-950 lg:min-h-0 lg:rounded-[20px] dark:lg:ring-1 dark:lg:ring-white/8">
       <div className="flex flex-col items-center px-6 pt-10 pb-40 lg:pb-10">
         <div className="relative size-[264px]">
-          {denied ? (
-            <div className="grid size-full place-items-center rounded-3xl border border-white/10 bg-white/5 p-6 text-center">
-              <div>
-                <CameraOff className="mx-auto size-8 text-white/60" />
-                <div className="mt-3 text-sm font-semibold text-white">Camera access is blocked</div>
-                <div className="mt-1 text-[13px] text-white/60">Allow camera access in your browser settings, or pick the stall below.</div>
-                <button onClick={() => setDenied(false)} className="mt-3 text-[13px] font-semibold text-brand-300">Try again</button>
-              </div>
-            </div>
-          ) : (
-            <>
               <div className="absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_50%_40%,rgba(96,165,250,0.18),transparent_65%)]" />
               {['top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl'].map((c) => (
                 <span key={c} className={cx('absolute size-14', detected ? 'border-success-600' : 'border-white', c)} />
@@ -83,12 +72,9 @@ export default function Scan() {
                   </motion.div>
                 )}
               </AnimatePresence>
-            </>
-          )}
         </div>
         <p className="mt-6 text-center text-[15px] font-semibold text-white">Point at the company’s stall QR</p>
         <p className="mt-1 max-w-xs text-center text-[13px] text-white/60">Scanning opens a consent screen. Nothing is shared until you tap Share My Profile.</p>
-        <p className="mt-4 text-center text-[11px] text-white/40">Camera preview is simulated in this prototype. <button className="underline" onClick={() => setDenied(true)}>Simulate camera denied</button></p>
         <div className="mt-6 hidden gap-2 lg:flex">
           <Button variant="white" icon={Search} onClick={() => setSheet(true)}>Can't scan? Pick the stall</Button>
         </div>

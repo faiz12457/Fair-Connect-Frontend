@@ -14,7 +14,7 @@ export default function NotificationsList({ to }) {
     <Card>
       <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
         <div className="text-sm font-semibold text-ink-900">{unread} unread</div>
-        <Button size="sm" variant="ghost" disabled={!unread} onClick={() => actions.markRead(to)}>Mark all read</Button>
+        <Button size="sm" variant="ghost" disabled={!unread} onClick={actions.readOnly}>Mark all read</Button>
       </div>
       {list.length === 0 ? (
         <EmptyState icon={BellOff} title="No notifications yet" body="Updates about the fair, your stall and status changes will show up here." />
@@ -24,7 +24,7 @@ export default function NotificationsList({ to }) {
             const [m, tone] = KIND[n.kind] || KIND.info
             return (
               <li key={n.id}>
-                <button onClick={() => (actions.markRead(to, n.id), n.link && nav(n.link))} className={cx('flex w-full items-start gap-3.5 border-b border-line/60 px-5 py-4 text-left last:border-0 hover:bg-surface-muted', !n.read && 'bg-brand-50/40')}>
+                <button onClick={() => (n.link && nav(n.link))} className={cx('flex w-full items-start gap-3.5 border-b border-line/60 px-5 py-4 text-left last:border-0 hover:bg-surface-muted', !n.read && 'bg-brand-50/40')}>
                   <IconTile tone={tone} size="sm">{m}</IconTile>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink-900">{n.title}</span>

@@ -88,20 +88,7 @@ export default function Jobs() {
                       size="sm"
                       icon={j.status === "active" ? Pause : Play}
                       label={j.status === "active" ? "Pause" : "Activate"}
-                      onClick={() => (
-                        actions.saveJob({
-                          id: j.id,
-                          status: j.status === "active" ? "paused" : "active",
-                        }),
-                        toast({
-                          title:
-                            j.status === "active"
-                              ? "Job paused"
-                              : "Job activated",
-                          tone: "success",
-                          duration: 2500,
-                        })
-                      )}
+                      onClick={actions.readOnly}
                     />
                     <IconButton
                       size="sm"
@@ -149,10 +136,7 @@ export default function Jobs() {
       <ConfirmDialog
         open={!!del}
         onClose={() => setDel(null)}
-        onConfirm={() => (
-          actions.deleteJob(del.id),
-          toast({ title: "Job deleted", tone: "success" })
-        )}
+        onConfirm={actions.readOnly}
         title={`Delete “${del?.title}”?`}
         body={`Students will no longer see this role at ${company.name}. Existing visitor scores are kept.`}
         confirmLabel="Delete job"

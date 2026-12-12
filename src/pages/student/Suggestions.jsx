@@ -36,7 +36,7 @@ export default function Suggestions() {
                 </Link>
                 <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
                   <MatchPill score={best.score} size="sm" />
-                  <button onClick={() => actions.toggleBookmark(company.id)} aria-label={marked ? 'Remove bookmark' : 'Bookmark'} aria-pressed={marked} className={cx('grid size-9 place-items-center rounded-lg hover:bg-surface-muted', marked ? 'text-brand-600' : 'text-ink-300')}><Bookmark className="size-[18px]" fill={marked ? 'currentColor' : 'none'} /></button>
+                  <button onClick={actions.readOnly} aria-label={marked ? 'Remove bookmark' : 'Bookmark'} aria-pressed={marked} className={cx('grid size-9 place-items-center rounded-lg hover:bg-surface-muted', marked ? 'text-brand-600' : 'text-ink-300')}><Bookmark className="size-[18px]" fill={marked ? 'currentColor' : 'none'} /></button>
                   <ChevronRight className="hidden size-4 text-ink-300 sm:block" />
                 </div>
               </div>

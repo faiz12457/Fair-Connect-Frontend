@@ -47,7 +47,7 @@ export default function Companies() {
                     <div className="truncate font-semibold text-ink-900">{c.name}</div>
                     <div className="truncate text-[13px] text-ink-400">{c.industry}</div>
                   </div>
-                  <button onClick={() => actions.toggleBookmark(c.id)} aria-pressed={marked} aria-label={marked ? `Remove ${c.name} bookmark` : `Bookmark ${c.name}`} className={cx('relative z-10 grid size-9 place-items-center rounded-lg hover:bg-surface-muted', marked ? 'text-brand-600' : 'text-ink-300')}>
+                  <button onClick={actions.readOnly} aria-pressed={marked} aria-label={marked ? `Remove ${c.name} bookmark` : `Bookmark ${c.name}`} className={cx('relative z-10 grid size-9 place-items-center rounded-lg hover:bg-surface-muted', marked ? 'text-brand-600' : 'text-ink-300')}>
                     <Bookmark className="size-[18px]" fill={marked ? 'currentColor' : 'none'} />
                   </button>
                 </div>

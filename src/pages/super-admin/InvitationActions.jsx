@@ -2,12 +2,10 @@ import { useState } from 'react'
 import { Send, RefreshCw } from 'lucide-react'
 import { Button, ConfirmDialog, Field, Textarea } from '@/components/ui'
 import { toast } from '@/store/store'
-import { AUTH_MODE } from '@/lib/authApi'
 import { resendInvitation, revokeInvitation } from '@/lib/superAdminApi'
 import { inviteStatus, resendCooldownLeft } from '@/lib/adminInvites'
 import { useNow } from './common'
 
-/** Honest delivery feedback: "sent" only when the (demo) provider accepted the message. */
 export function deliveryToast(inv, delivered, verb = 'sent') {
   if (!delivered)
     return toast({
@@ -17,10 +15,7 @@ export function deliveryToast(inv, delivered, verb = 'sent') {
     })
   toast({
     title: `Invitation ${verb} to ${inv.name}`,
-    description:
-      AUTH_MODE === 'demo'
-        ? 'Placed in the demo inbox. No real email is sent in this prototype.'
-        : `Sent to ${inv.email}. It expires in 72 hours.`,
+    description: `Sent to ${inv.email}. It expires in 72 hours.`,
     tone: 'success',
   })
 }

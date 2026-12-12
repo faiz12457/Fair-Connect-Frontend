@@ -41,34 +41,7 @@ export default function ScheduleModal({ open, onClose, ix, student, mode }) {
         : [id],
     )
 
-  const submit = () => {
-    if (mode === "now") {
-      actions.completeInterview(ix.id, notes.trim())
-      toast({ title: `Interview with ${first} recorded`, tone: "success" })
-      return onClose()
-    }
-    const r =
-      mode === "invite"
-        ? actions.inviteInterview(ix.id, picked, {
-            mode: format,
-            message: message.trim(),
-          })
-        : actions.scheduleInterview(ix.id, picked[0], { mode: format })
-    if (!r?.ok)
-      return toast({ title: r?.message || "Could not save", tone: "danger" })
-    toast({
-      title:
-        mode === "invite"
-          ? `Invite sent to ${first}`
-          : `Interview booked with ${first}`,
-      description:
-        mode === "invite"
-          ? "They can pick one of the offered slots."
-          : "They have been notified.",
-      tone: "success",
-    })
-    onClose()
-  }
+  const submit = actions.readOnly
 
   const title = {
     invite: `Invite ${first} to interview`,

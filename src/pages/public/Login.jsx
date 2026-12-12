@@ -3,19 +3,16 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mail, Lock } from 'lucide-react'
 import AuthLayout from '@/components/shared/AuthLayout'
 import ResendButton from '@/components/shared/ResendButton'
-import { Button, Field, Input, Callout, Avatar } from '@/components/ui'
-import { actions, homeFor } from '@/store/store'
+import { Button, Field, Input, Callout } from '@/components/ui'
+import { useDispatch } from 'react-redux'
+import { loginThunk, resetLoginUser } from '@/redux/slices/studentAuth/studentAuthSlice'
+import { loadStudent } from '@/redux/slices/student/studentSlice'
+import { homeFor } from '@/store/store'
 import { loginSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
 
-const DEMO = [
-  ['Ayesha Rehman', 'Student', 'ayesha.rehman@student.uol.edu.pk'],
-  ['Usman Khalid', 'Recruiter · Arbisoft', 'usman.khalid@arbisoft.com'],
-  ['Sana Tariq', 'Admin · Career Services', 'sana.tariq@uol.edu.pk'],
-  ['Dr. Ahmed Raza', 'Super Admin · Platform owner', 'ahmed.raza@uol.edu.pk'],
-]
-
 export default function Login() {
+  const dispatch = useDispatch()
   const [params] = useSearchParams()
   const returnTo = params.get('returnTo')
   const justVerified = params.get('verified') === '1'
@@ -30,10 +27,27 @@ export default function Login() {
   const formik = useFormik({
     initialValues: { email: loc.state?.email || '', password: '' },
     validationSchema: loginSchema,
-    onSubmit: (values, helpers) => {
-      const r = actions.login(values.email.trim(), values.password)
-      if (r.ok) finish(r.user)
-      else helpers.setStatus(r)
+    onSubmit: async (values, helpers) => {
+      helpers.setStatus(null)
+      const email = values.email.trim().toLowerCase()
+      const result = await dispatch(loginThunk({ email, password: values.password }))
+      if (loginThunk.rejected.match(result)) {
+        const { code, message } = result.error
+        const unverified = code === '403' && /verify your email|unverified/i.test(message)
+        return helpers.setStatus({ code: unverified ? 'unverified' : code, message, email })
+      }
+
+      const { user } = result.payload
+      if (user.role === 'student') {
+        try {
+          await dispatch(loadStudent())
+        } catch (error) {
+          localStorage.removeItem('accessToken')
+          dispatch(resetLoginUser())
+          return helpers.setStatus({ message: error.message })
+        }
+      }
+      finish(user)
     },
   })
   const error = formik.status
@@ -58,25 +72,7 @@ export default function Login() {
         </Callout>
       )}
 
-      <div className="mt-6">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-400 uppercase">Demo accounts</div>
-        <div className="grid gap-2">
-          {DEMO.map(([n, r, em]) => (
-            <button key={em} type="button" onClick={() => { const r = actions.login(em, 'demo1234'); r.ok ? finish(r.user) : formik.setStatus(r) }} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/50">
-              <Avatar name={n} size="sm" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink-900">{n}</span>
-                <span className="block text-xs text-ink-400">{r}</span>
-              </span>
-              <span className="text-xs font-semibold text-brand-600">Sign in</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="my-6 flex items-center gap-3 text-xs text-ink-400"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div>
-
-      <form onSubmit={formik.handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={formik.handleSubmit} className="mt-6 space-y-4" noValidate>
         {error && error.code !== 'unverified' && <Callout tone="danger" title={error.message} />}
         {error?.code === 'unverified' && (
           <Callout tone="warning" icon={Mail} title={error.message}>
@@ -94,7 +90,7 @@ export default function Login() {
           <Input {...inputProps(formik, 'password', 'pw')} type="password" icon={Lock} autoComplete="current-password" placeholder="••••••••" aria-invalid={Boolean((error && error.code !== 'unverified') || fieldError(formik, 'password'))} />
         </Field>
         <div className="flex justify-end"><Link to="/forgot-password" className="text-[13px] font-semibold text-brand-600">Forgot password?</Link></div>
-        <Button type="submit" size="lg" className="w-full">Sign in</Button>
+        <Button type="submit" disabled={formik.isSubmitting} size="lg" className="w-full">Sign in</Button>
       </form>
       <p className="mt-6 text-center text-sm text-ink-600">New to FairConnect? <Link to="/register" className="font-semibold text-brand-600">Create an account</Link></p>
     </AuthLayout>

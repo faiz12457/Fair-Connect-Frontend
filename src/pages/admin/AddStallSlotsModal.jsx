@@ -43,28 +43,7 @@ export default function AddStallSlotsModal({ open, onClose, fair, stalls, onAdde
     initialValues,
     validationSchema: addStallsSchema({ current, zones }),
     validateOnMount: true,
-    onSubmit: (v, helpers) => {
-      const res = actions.addStallSlots(fair.id, {
-        count: Number(v.count),
-        zone: v.zone,
-        newZoneLabel: v.newZoneLabel,
-      })
-      if (!res?.ok) {
-        if (res?.code === "quantity") helpers.setFieldError("count", res.message)
-        else if (res?.code === "zone")
-          helpers.setFieldError(v.zone === NEW_ZONE ? "newZoneLabel" : "zone", res.message)
-        else toast({ title: "Couldn\u2019t add stall slots", description: res?.message, tone: "danger" })
-        return
-      }
-      const n = res.numbers.length
-      toast({
-        title: `${n} stall slot${n === 1 ? "" : "s"} added`,
-        description: `${stallRange(res.numbers)} ${n === 1 ? "is" : "are"} ready in ${zoneTitle(res.zone)}.`,
-        tone: "success",
-      })
-      onAdded?.(res)
-      onClose()
-    },
+    onSubmit: actions.readOnly,
   })
 
   // Fresh form every time the modal opens; focus the quantity (after Modal's own autofocus).

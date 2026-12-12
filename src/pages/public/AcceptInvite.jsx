@@ -4,7 +4,7 @@ import { useFormik } from 'formik'
 import { LoaderCircle, ShieldCheck, Clock, Ban, CircleCheck, CircleX, Lock, Mail, User } from 'lucide-react'
 import AuthLayout from '@/components/shared/AuthLayout'
 import { Button, Field, Input, IconTile, Callout } from '@/components/ui'
-import { inspectInvite, acceptInvite } from '@/lib/authApi'
+import { inspectInvite, acceptInvite } from '@/lib/superAdminApi'
 import { acceptInviteSchema } from '@/lib/schemas'
 import { fieldError, inputProps } from '@/lib/form'
 import { ADMIN_PASSWORD_MIN } from '@/lib/adminInvites'
@@ -16,6 +16,7 @@ const ASIDE = {
 }
 
 const RESULT = {
+  UNAVAILABLE: { icon: CircleX, tone: 'warning', title: 'Invitations are unavailable', body: 'Please contact Career Services.' },
   checking: { icon: LoaderCircle, tone: 'brand', title: 'Checking your invitation\u2026', spin: true },
   INVITE_EXPIRED: { icon: Clock, tone: 'warning', title: 'This invitation has expired', body: 'Invitation links work for 72 hours. Ask the FairConnect Super Admin to resend it.' },
   INVITE_REVOKED: { icon: Ban, tone: 'danger', title: 'This invitation was withdrawn', body: 'The Super Admin revoked it, so the link no longer works. Contact Career Services if you think this is a mistake.' },

@@ -52,27 +52,7 @@ export default function FairWizard() {
     weights: { ...DEFAULT_WEIGHTS },
     },
     validationSchema: fairSchema,
-    onSubmit: (f) => {
-      const id = actions.createFair({
-        name: f.name.trim(),
-        date: new Date(`${f.date}T${f.startTime}:00`).toISOString(),
-        startTime: f.startTime,
-        endTime: f.endTime,
-        venue: f.venue.trim(),
-        description: f.description.trim(),
-        stallCount: Number(f.stallCount),
-        registrationOpen: iso(f.regOpen),
-        registrationClose: iso(f.regClose),
-        policy: f.policy,
-        weights: f.weights,
-      })
-      toast({
-        title: `${f.name.trim()} created`,
-        description: "Assign stalls next.",
-        tone: "success",
-      })
-      navigate(`/admin/fairs/${id}`)
-    },
+    onSubmit: actions.readOnly,
   })
   const f = formik.values
   const errors = errorsOf(formik)

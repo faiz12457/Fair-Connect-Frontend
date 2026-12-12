@@ -76,10 +76,7 @@ export default function Interviews() {
       location: stall ? `Stall ${stall.number} · Interview desk` : "Interview desk",
     },
     validationSchema: slotSchema(slots),
-    onSubmit: ({ time, location }) => {
-      actions.addSlot(fair.id, time, location.trim() || "Interview desk")
-      toast({ title: `Slot ${time} added`, tone: "success", duration: 2000 })
-    },
+    onSubmit: actions.readOnly,
   })
 
   return (
@@ -262,7 +259,7 @@ export default function Interviews() {
                         size="sm"
                         icon={Trash2}
                         label={`Remove ${sl.time}`}
-                        onClick={() => actions.removeSlot(sl.id)}
+                        onClick={actions.readOnly}
                         className="hover:text-danger-600"
                       />
                     )}

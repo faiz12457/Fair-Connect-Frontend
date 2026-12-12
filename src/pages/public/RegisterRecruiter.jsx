@@ -1,22 +1,15 @@
 import { useFormik } from 'formik'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import AuthLayout from '@/components/shared/AuthLayout'
 import { Button, Field, Input, Select, Callout } from '@/components/ui'
-import { registerRecruiter, rememberPendingEmail } from '@/lib/authApi'
 import { recruiterRegisterSchema } from '@/lib/schemas'
 import { errorsOf, inputProps } from '@/lib/form'
 
 export default function RegisterRecruiter() {
-  const navigate = useNavigate()
   const formik = useFormik({
     initialValues: { companyName: '', industry: 'Software Engineering', city: 'Lahore', website: '', name: '', title: '', email: '', password: '' },
     validationSchema: recruiterRegisterSchema,
-    onSubmit: async (f, helpers) => {
-      const r = await registerRecruiter(f)
-      if (!r.ok) return helpers.setFieldError('email', r.message)
-      rememberPendingEmail(r.email)
-      navigate('/verify-email', { state: { email: r.email } })
-    },
+    onSubmit: () => {},
   })
   const errors = errorsOf(formik)
   const p = (name, id) => inputProps(formik, name, id)
@@ -25,7 +18,8 @@ export default function RegisterRecruiter() {
       <Link to="/register" className="text-[13px] font-semibold text-ink-400 hover:text-ink-700">← Back</Link>
       <h1 className="mt-3 text-[28px] font-bold">Register your company</h1>
       <p className="mt-1.5 text-[15px] text-ink-600">Accounts are reviewed by UOL Career Services before activation.</p>
-      <form onSubmit={formik.handleSubmit} noValidate className="mt-6 space-y-4">
+      <Callout tone="brand" className="mt-6">Recruiter registration is currently unavailable.</Callout>
+      <fieldset disabled className="mt-6 space-y-4">
         <div className="text-xs font-semibold tracking-wide text-ink-400 uppercase">Company</div>
         <Field label="Company name" error={errors.companyName} htmlFor="cn"><Input {...p('companyName', 'cn')} /></Field>
         <div className="grid grid-cols-2 gap-3">
@@ -42,7 +36,7 @@ export default function RegisterRecruiter() {
         <Field label="Password" error={errors.password} htmlFor="pw"><Input {...p('password', 'pw')} type="password" /></Field>
         <Callout tone="brand">You won't see any student data until the fair goes Live — and then only students who chose to share with you.</Callout>
         <Button type="submit" size="lg" className="w-full" loading={formik.isSubmitting}>Submit for approval</Button>
-      </form>
+      </fieldset>
     </AuthLayout>
   )
 }

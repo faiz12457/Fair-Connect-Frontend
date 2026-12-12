@@ -26,12 +26,7 @@ export default function Team() {
   const formik = useFormik({
     initialValues: { name: "", email: "" },
     validationSchema: inviteSchema(s.users),
-    onSubmit: ({ name, email }, helpers) => {
-      actions.inviteTeammate(name.trim(), email.trim())
-      toast({ title: `Invite sent to ${name.trim()}`, tone: "success" })
-      setOpen(false)
-      helpers.resetForm()
-    },
+    onSubmit: actions.readOnly,
   })
   return (
     <div>

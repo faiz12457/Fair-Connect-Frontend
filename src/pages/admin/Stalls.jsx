@@ -79,20 +79,7 @@ export default function Stalls() {
   )
 
   const open = (st) => (setSelId(st.id), setPick(st.companyId || ""))
-  const doAssign = () => {
-    const res = actions.assignStall(fair.id, sel.number, pick || null)
-    toast({
-      title: pick
-        ? `${company(pick).name} → Stall ${sel.number}`
-        : `Stall ${sel.number} cleared`,
-      description: res?.movedFrom
-        ? `Moved from stall ${res.movedFrom}; its QR was cleared.`
-        : pick
-          ? "Generate a QR when ready."
-          : undefined,
-      tone: "success",
-    })
-  }
+  const doAssign = actions.readOnly
   const assign = () => {
     if (pick === (sel.companyId || "")) return
     const elsewhere =
@@ -122,8 +109,7 @@ export default function Stalls() {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() =>
-                requests.forEach((n) => actions.markRead("admin", n.id))
+              onClick={actions.readOnly
               }
             >
               Dismiss
@@ -414,14 +400,7 @@ export default function Stalls() {
                         icon={QrCode}
                         className="w-full"
                         disabled={readOnly}
-                        onClick={() => (
-                          actions.generateQR(sel.id),
-                          toast({
-                            title: `QR ready for Stall ${sel.number}`,
-                            description: "The company has been notified.",
-                            tone: "success",
-                          })
-                        )}
+                        onClick={actions.readOnly}
                       >
                         Generate QR
                       </Button>
@@ -461,10 +440,7 @@ export default function Stalls() {
         <ConfirmDialog
           open
           onClose={() => setConfirm(null)}
-          onConfirm={() => (
-            actions.revokeQR(sel.id),
-            toast({ title: "QR revoked", tone: "info" })
-          )}
+          onConfirm={actions.readOnly}
           title={`Revoke QR for stall ${sel.number}?`}
           body="Students scanning the current poster will see a revoked message. The company is notified."
           confirmLabel="Revoke QR"
@@ -475,14 +451,7 @@ export default function Stalls() {
         <ConfirmDialog
           open
           onClose={() => setConfirm(null)}
-          onConfirm={() => (
-            actions.generateQR(sel.id),
-            toast({
-              title: "New QR generated",
-              description: "The old poster no longer works.",
-              tone: "success",
-            })
-          )}
+          onConfirm={actions.readOnly}
           title="Regenerate QR?"
           body="A new code is issued and the old poster stops working. The company must reprint."
           confirmLabel="Regenerate"

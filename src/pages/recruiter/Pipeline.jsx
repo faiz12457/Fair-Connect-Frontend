@@ -66,21 +66,7 @@ export default function Pipeline() {
   ]
   const allSel = rows.length > 0 && rows.every((r) => sel.includes(r.ix.id))
 
-  const bulk = (status, label) => {
-    const ids = sel.filter((id) =>
-      all.find((r) => r.ix.id === id && !r.ix.status.startsWith("interview")),
-    )
-    actions.bulkStatus(ids, status)
-    toast({
-      title: `${ids.length} candidate${ids.length === 1 ? "" : "s"} ${label}`,
-      description:
-        ids.length < sel.length
-          ? "Candidates already in interviews were left unchanged."
-          : undefined,
-      tone: "success",
-    })
-    setSel([])
-  }
+  const bulk = actions.readOnly
   const exportCsv = () => {
     if (!rows.length)
       return toast({ title: "Nothing to export", tone: "warning" })

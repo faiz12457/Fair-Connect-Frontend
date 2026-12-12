@@ -26,7 +26,7 @@ function Inner() {
       to: "/recruiter/live",
       label: "Live dashboard",
       icon: Radio,
-      live: fair.status === "live",
+      live: fair?.status === "live",
       badge: fresh || null,
     },
     { to: "/recruiter/pipeline", label: "Pipeline", icon: Kanban },
@@ -46,8 +46,8 @@ function Inner() {
     <DashboardShell
       nav={nav}
       user={user}
-      subtitle={`${user.title || "Recruiter"} · ${company.name}`}
-      notifTo={`company:${company.id}`}
+      subtitle={`${user.title || "Recruiter"} · ${company?.name || user.email}`}
+      notifTo={`company:${company?.id || user.id}`}
       notifHref="/recruiter/notifications"
       fair={fair}
       homeTo="/recruiter"

@@ -26,20 +26,7 @@ export default function AISettings() {
   const switchFair = (id) => (
     setFairId(id), setW(s.fairs.find((f) => f.id === id).weights)
   )
-  const save = () => {
-    const res = actions.updateWeights(fair.id, w)
-    if (!res.ok)
-      return toast({
-        title: "Cannot save",
-        description: res.message,
-        tone: "danger",
-      })
-    toast({
-      title: "AI weights saved",
-      description: "New scans use these weights. Existing scores are kept.",
-      tone: "success",
-    })
-  }
+  const save = actions.readOnly
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">

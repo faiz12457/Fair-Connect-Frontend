@@ -150,7 +150,7 @@ export default function LiveMonitor() {
             <EmptyState
               icon={Radio}
               title="Waiting for the first scan"
-              body="Use the demo panel to simulate a student scan."
+              body="Student scans will appear here."
             />
           ) : (
             <ul className="max-h-[520px] divide-y divide-line overflow-y-auto p-2">

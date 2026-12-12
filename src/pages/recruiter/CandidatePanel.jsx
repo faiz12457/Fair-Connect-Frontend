@@ -43,12 +43,6 @@ export default function CandidatePanel({ interactionId, onClose, page }) {
   const [modal, setModal] = useState(null)
   const [note, setNote] = useState("")
 
-  // Opening a new candidate marks it reviewed (never notifies the student).
-  useEffect(() => {
-    if (ix?.status === "pending")
-      actions.setInteractionStatus(ix.id, "reviewed", { silent: true })
-  }, [ix?.id, ix?.status])
-
   if (!ix)
     return (
       <div className="p-8 text-center text-sm text-ink-400">
@@ -69,24 +63,8 @@ export default function CandidatePanel({ interactionId, onClose, page }) {
   const inInterview = ix.status.startsWith("interview")
   const done = ix.status === "interview_completed"
 
-  const setStatus = (status, label) => {
-    const prev = actions.setInteractionStatus(ix.id, status)
-    if (prev == null) return
-    toast({
-      title: `${first} ${label}`,
-      tone: status === "rejected" ? "default" : "success",
-      action: {
-        label: "Undo",
-        onClick: () =>
-          actions.setInteractionStatus(ix.id, prev, { silent: true }),
-      },
-    })
-  }
-  const saveNote = () => {
-    if (!note.trim()) return
-    actions.addNote(ix.id, note.trim())
-    setNote("")
-  }
+  const setStatus = actions.readOnly
+  const saveNote = actions.readOnly
 
   const header = (
     <div

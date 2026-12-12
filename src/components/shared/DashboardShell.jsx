@@ -1,8 +1,9 @@
+import { useDispatch } from 'react-redux'
+import { logoutThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { LogOut, Menu, X, ChevronDown } from 'lucide-react'
 import { Logo, Avatar, LiveIndicator } from '@/components/ui'
-import { actions } from '@/store/store'
 import { cx } from '@/lib/format'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
@@ -45,6 +46,7 @@ export default function DashboardShell({ nav, user, subtitle, notifTo, notifHref
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
+  const dispatch = useDispatch()
   const navigate = useNavigate()
   useEffect(() => setMobileOpen(false), [loc.pathname])
 
@@ -97,7 +99,7 @@ export default function DashboardShell({ nav, user, subtitle, notifTo, notifHref
               <div role="menu" className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-line bg-surface-raised p-1.5 shadow-pop" onMouseLeave={() => setMenu(false)}>
                 <div className="px-3 py-2 text-xs text-ink-400">{user.email}</div>
                 <div className="flex items-center justify-between gap-2 border-y border-line px-3 py-2 sm:hidden"><span className="text-[13px] font-semibold text-ink-700">Theme</span><ThemeToggle /></div>
-                <button role="menuitem" onClick={() => (actions.logout(), navigate('/login'))} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-surface-muted">
+                <button role="menuitem" onClick={() => (dispatch(logoutThunk()), navigate('/login'))} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-surface-muted">
                   <LogOut className="size-4" /> Sign out
                 </button>
               </div>

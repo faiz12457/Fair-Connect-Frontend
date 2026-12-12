@@ -1,3 +1,5 @@
+import { useDispatch } from 'react-redux'
+import { logoutThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
 import { useNavigate } from "react-router"
 import { Hourglass, CircleX, LogOut, Mail, Check } from "lucide-react"
 import {
@@ -9,7 +11,7 @@ import {
   Badge,
   Callout,
 } from "@/components/ui"
-import { useSession, useStore, actions } from "@/store/store"
+import { useSession, useStore } from "@/store/store"
 import { fmtDate, cx } from "@/lib/format"
 import ThemeToggle from "@/components/shared/ThemeToggle"
 
@@ -17,6 +19,7 @@ import ThemeToggle from "@/components/shared/ThemeToggle"
 export default function Pending() {
   const { user, company } = useSession()
   const s = useStore()
+  const dispatch = useDispatch()
   const navigate = useNavigate()
   const rejected = company?.status === "rejected"
   const steps = [
@@ -35,7 +38,7 @@ export default function Pending() {
           variant="ghost"
           size="sm"
           icon={LogOut}
-          onClick={() => (actions.logout(), navigate("/login"))}
+          onClick={() => (dispatch(logoutThunk()), navigate("/login"))}
         >
           Sign out
         </Button>

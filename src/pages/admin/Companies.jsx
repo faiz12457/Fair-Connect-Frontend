@@ -56,23 +56,11 @@ export default function Companies() {
   const rejectForm = useFormik({
     initialValues: { reason: "" },
     validationSchema: rejectSchema,
-    onSubmit: ({ reason }) => {
-      actions.rejectCompany(open.id, reason.trim())
-      toast({ title: `${open.name} rejected`, tone: "info" })
-      close()
-    },
+    onSubmit: actions.readOnly,
   })
   const close = () => (setParams({}), setRejecting(false), rejectForm.resetForm())
 
-  const approve = (c) => {
-    actions.approveCompany(c.id)
-    toast({
-      title: `${c.name} approved`,
-      description: "Their recruiters can now set up the stall.",
-      tone: "success",
-    })
-    close()
-  }
+  const approve = actions.readOnly
   return (
     <div>
       <PageHeader

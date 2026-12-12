@@ -33,13 +33,13 @@ export const loginSchema = Yup.object({
 
 export const studentRegisterSchema = (domains) =>
   Yup.object({
-    name: Yup.string().trim().required("Enter your full name."),
+    name: Yup.string().trim().max(80, "Use at most 80 characters.").required("Enter your full name."),
     email: email().test(
       "uni-domain",
       `Use your university email — ${domains.map((d) => "@" + d).join(" or ")}. Personal emails aren\u2019t accepted.`,
-      (v) => domains.includes(v?.split("@")[1]?.toLowerCase()),
+      (v) => /(?:@|\.)uol\.edu\.pk$/i.test(v || ""),
     ),
-    rollNo: Yup.string()
+    rollNo: Yup.string().trim()
       .matches(ROLL_RE, "Format: BSCS-F21-118")
       .required("Format: BSCS-F21-118"),
     department: Yup.string(),
@@ -83,20 +83,6 @@ export const recruiterRegisterSchema = Yup.object({
   password: password8(),
 })
 
-export const passwordChangeSchema = (currentPassword) =>
-  Yup.object({
-    current: Yup.string()
-      .required("Enter your current password.")
-      .test(
-        "matches",
-        "Current password is incorrect.",
-        (v) => v === currentPassword,
-      ),
-    next: Yup.string()
-      .min(8, "New password must be at least 8 characters.")
-      .required("New password must be at least 8 characters."),
-  })
-
 const cgpaMsg = "Enter a CGPA between 0.00 and 4.00."
 export const cgpa = ({ positive = false } = {}) => {
   const n = Yup.number().typeError(cgpaMsg).max(4, cgpaMsg).required(cgpaMsg)
@@ -129,11 +115,11 @@ export const profileSchema = Yup.object({
   department: Yup.string().required("Choose a programme."),
   batch: Yup.string().trim().required("Enter your batch, e.g. Fall 2021."),
   semester: Yup.number()
-    .typeError("Enter a semester between 1 and 12.")
+    .typeError("Enter a semester between 1 and 8.")
     .integer("Enter a whole number.")
-    .min(1, "Enter a semester between 1 and 12.")
-    .max(12, "Enter a semester between 1 and 12.")
-    .required("Enter a semester between 1 and 12."),
+    .min(1, "Enter a semester between 1 and 8.")
+    .max(8, "Enter a semester between 1 and 8.")
+    .required("Enter a semester between 1 and 8."),
   cgpa: cgpa(),
   links,
 })
@@ -340,7 +326,7 @@ export const resendSchema = (domains) =>
     email: email("Enter your university email.").test(
       "uni-domain",
       `Use your university email \u2014 ${domains.map((d) => "@" + d).join(" or ")}.`,
-      (v) => domains.includes(v?.split("@")[1]?.toLowerCase()),
+      (v) => /(?:@|\.)uol\.edu\.pk$/i.test(v || ""),
     ),
   })
 

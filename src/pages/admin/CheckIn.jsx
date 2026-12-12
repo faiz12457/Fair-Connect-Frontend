@@ -38,11 +38,7 @@ export default function CheckIn() {
           .slice(0, 6)
       : []
   const closed = fair.status === "ended" || fair.status === "archived"
-  const checkIn = (st) => {
-    actions.adminCheckIn(fair.id, st.id)
-    toast({ title: `${st.name} checked in`, tone: "success", duration: 2000 })
-    setQ("")
-  }
+  const checkIn = actions.readOnly
 
   return (
     <div className="space-y-5">

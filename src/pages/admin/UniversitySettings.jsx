@@ -19,10 +19,7 @@ export default function UniversitySettings() {
   const formik = useFormik({
     initialValues: s.university,
     validationSchema: universitySchema,
-    onSubmit: (u) => {
-      actions.updateUniversity(u)
-      toast({ title: "Settings saved", tone: "success", duration: 2500 })
-    },
+    onSubmit: actions.readOnly,
   })
   const u = formik.values
   const errors = errorsOf(formik)

@@ -31,12 +31,12 @@ export default function NotificationBell({ to, allHref }) {
         <div className="absolute right-0 z-40 mt-2 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-pop">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div className="text-sm font-semibold text-ink-900">Notifications</div>
-            {unread > 0 && <button className="text-[13px] font-semibold text-brand-600" onClick={() => actions.markRead(to)}>Mark all read</button>}
+            {unread > 0 && <button className="text-[13px] font-semibold text-brand-600" onClick={actions.readOnly}>Mark all read</button>}
           </div>
           <div className="max-h-96 overflow-y-auto">
             {list.length === 0 && <div className="px-4 py-10 text-center text-sm text-ink-400">You're all caught up.</div>}
             {list.slice(0, 8).map((n) => (
-              <button key={n.id} onClick={() => (actions.markRead(to, n.id), setOpen(false), n.link && nav(n.link))} className={cx('flex w-full gap-3 border-b border-line/60 px-4 py-3 text-left last:border-0 hover:bg-surface-muted', !n.read && 'bg-brand-50/50')}>
+              <button key={n.id} onClick={() => (setOpen(false), n.link && nav(n.link))} className={cx('flex w-full gap-3 border-b border-line/60 px-4 py-3 text-left last:border-0 hover:bg-surface-muted', !n.read && 'bg-brand-50/50')}>
                 <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} />
                 <span className="min-w-0">
                   <span className="block text-[13px] font-semibold text-ink-900">{n.title}</span>

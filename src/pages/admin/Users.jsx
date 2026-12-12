@@ -41,15 +41,7 @@ export default function Users() {
       : u.role === "student"
         ? s.students.find((st) => st.id === u.studentId)?.department
         : u.title
-  const apply = (u) => {
-    const next = u.status === "suspended" ? "active" : "suspended"
-    const r = actions.setUserStatus(u.id, next)
-    if (!r?.ok) return toast({ title: r?.message || "That change isn\u2019t allowed.", tone: "warning" })
-    toast({
-      title: `${u.name} ${next === "suspended" ? "suspended" : "reactivated"}`,
-      tone: next === "suspended" ? "warning" : "success",
-    })
-  }
+  const apply = actions.readOnly
 
   return (
     <div>

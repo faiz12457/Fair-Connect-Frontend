@@ -34,20 +34,6 @@ export function resendsToday(inv, now = Date.now()) {
   return (inv.resentAt || []).filter((at) => now - new Date(at).getTime() < 24 * 3600 * 1000).length
 }
 
-// ---------- tokens ----------
-export function randomToken() {
-  const bytes = new Uint8Array(32)
-  crypto.getRandomValues(bytes)
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-/** Only this hash is stored on the invitation; the raw token exists only in the (simulated) email. */
-export async function sha256Hex(text) {
-  const data = new TextEncoder().encode(text)
-  const buf = await crypto.subtle.digest('SHA-256', data)
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-export const inviteLink = (token) => `/accept-invite?token=${encodeURIComponent(token)}`
-
 // ---------- labels ----------
 export const ADMIN_STATUS = {
   active: { label: 'Active', tone: 'success' },

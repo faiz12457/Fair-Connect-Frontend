@@ -61,21 +61,7 @@ export default function JobEditor() {
         }
       : { ...EMPTY, location: company.city },
     validationSchema: jobSchema,
-    onSubmit: (f) => {
-      actions.saveJob({
-        ...f,
-        title: f.title.trim(),
-        description: f.description.trim(),
-        minCgpa: Number(f.minCgpa),
-        capacity: Number(f.capacity),
-      })
-      toast({
-        title: existing ? "Job updated" : "Job posted",
-        description: existing ? undefined : "Students can see it now.",
-        tone: "success",
-      })
-      navigate("/recruiter/jobs")
-    },
+    onSubmit: actions.readOnly,
   })
   const f = formik.values
   const errors = errorsOf(formik)

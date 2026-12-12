@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
+import { useDispatch } from 'react-redux'
+import { saveStudent } from '@/redux/slices/student/studentSlice'
 import { useFormik } from 'formik'
 import { useBlocker } from 'react-router'
 import { PageHeader, Card, Field, Input, Select, Textarea, Button, Callout, ConfirmDialog } from '@/components/ui'
 import SkillInput from '@/components/domain/SkillInput'
-import { actions, toast } from '@/store/store'
+import { toast } from '@/store/store'
 import { useStudent } from './common'
 import { profileSchema } from '@/lib/schemas'
 import { errorsOf, inputProps, numberProps, valueProps } from '@/lib/form'
@@ -20,12 +22,17 @@ function Section({ id, title, description, children }) {
 
 export default function ProfileEdit() {
   const { student } = useStudent()
+  const dispatch = useDispatch()
   const formik = useFormik({
     initialValues: structuredClone(student),
     validationSchema: profileSchema,
-    onSubmit: (d, helpers) => {
-      actions.updateStudent(d)
-      helpers.resetForm({ values: structuredClone(d) })
+    onSubmit: async (d, helpers) => {
+      try {
+        const saved = await dispatch(saveStudent(d))
+        helpers.resetForm({ values: structuredClone(saved) })
+      } catch (error) {
+        return toast({ title: 'Could not save profile', description: error.message, tone: 'danger' })
+      }
       toast({ title: 'Profile saved', tone: 'success' })
     },
   })
@@ -35,6 +42,7 @@ export default function ProfileEdit() {
   const dirty = useMemo(() => JSON.stringify(d) !== JSON.stringify(student), [d, student])
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
   const save = async () => {
+    if (formik.isSubmitting) return
     const errors = await formik.validateForm()
     if (Object.keys(errors).length) toast({ title: 'Check the highlighted fields', description: 'Some profile details need fixing before saving.', tone: 'danger' })
     formik.submitForm()
@@ -57,7 +65,7 @@ export default function ProfileEdit() {
         </Section>
         <Section id="academic" title="Academic" description="Self-reported details shown to companies you share with.">
           <div className="grid gap-4 sm:grid-cols-4">
-            <Field label="Programme" htmlFor="pe-department" error={err.department}><Select {...p('department')}>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((x) => <option key={x}>{x}</option>)}</Select></Field>
+            <Field label="Programme" htmlFor="pe-department" error={err.department}><Select {...p('department')} disabled>{['BSCS', 'BSSE', 'BSAI', 'BSIT', 'BSDS'].map((x) => <option key={x}>{x}</option>)}</Select></Field>
             <Field label="Batch" htmlFor="pe-batch" error={err.batch}><Input {...p('batch')} /></Field>
             <Field label="Semester" htmlFor="pe-semester" error={err.semester}><Input {...numberProps(formik, 'semester', 'pe-semester')} type="number" /></Field>
             <Field label="CGPA" htmlFor="pe-cgpa" error={err.cgpa}><Input {...numberProps(formik, 'cgpa', 'pe-cgpa')} type="number" step="0.01" min="0" max="4" /></Field>

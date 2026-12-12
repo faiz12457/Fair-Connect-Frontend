@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { toast } from '@/store/store'
-import { resendVerification, markResent, cooldownLeft } from '@/lib/authApi'
+import { useDispatch } from 'react-redux'
+import { resendVerificationEmailThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
+import { markResent, cooldownLeft } from '@/lib/verificationStorage'
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -11,13 +13,13 @@ export default function ResendButton({
   email,
   label = 'Resend verification email',
   onSent,
-  send = resendVerification,
-  toastFor = (to) => ({ title: 'Verification email sent', description: `Check ${to}. The newest link replaces any earlier ones.` }),
+  unavailableMessage,
   variant = 'secondary',
   size = 'md',
   className,
   icon = RotateCw,
 }) {
+  const dispatch = useDispatch()
   const [left, setLeft] = useState(() => cooldownLeft(email))
   const [sending, setSending] = useState(false)
 
@@ -29,15 +31,18 @@ export default function ResendButton({
   }, [left > 0, email]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const resend = async () => {
-    if (!email || left > 0) return
+    if (!email || left > 0 || sending) return
+    if (unavailableMessage) return toast({ title: 'Couldn’t send the email', description: unavailableMessage, tone: 'danger' })
     setSending(true)
-    const res = await send(email)
+    const result = await dispatch(resendVerificationEmailThunk({ email }))
     setSending(false)
-    if (res && res.ok === false) return toast({ title: 'Couldn\u2019t send the email', description: res.message, tone: 'danger' })
+    if (resendVerificationEmailThunk.rejected.match(result)) {
+      return toast({ title: 'Couldn’t send the email', description: result.error.message, tone: 'danger' })
+    }
     markResent(email)
     setLeft(cooldownLeft(email))
-    toast({ ...toastFor(email), tone: 'success' })
-    onSent?.(res)
+    toast({ title: 'Verification email sent', description: `Check ${email}. The newest link replaces any earlier ones.`, tone: 'success' })
+    onSent?.(result.payload)
   }
 
   return (

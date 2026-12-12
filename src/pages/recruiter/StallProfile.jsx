@@ -65,20 +65,7 @@ export default function StallProfile() {
   const formik = useFormik({
     initialValues: saved,
     validationSchema: stallSchema,
-    onSubmit: (f) => {
-      actions.updateCompany({
-        ...f,
-        industry: f.industry.trim(),
-        city: f.city.trim(),
-        website: f.website.trim(),
-        about: f.about.trim(),
-      })
-      toast({
-        title: "Stall profile saved",
-        description: "Students see the update immediately.",
-        tone: "success",
-      })
-    },
+    onSubmit: actions.readOnly,
   })
   const f = formik.values
   const errors = errorsOf(formik)

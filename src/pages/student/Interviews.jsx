@@ -15,11 +15,7 @@ function InviteCard({ iv, s }) {
   const [propose, setPropose] = useState(false)
   const [text, setText] = useState('')
   const [decline, setDecline] = useState(false)
-  const confirm = () => {
-    const r = actions.respondToInvite(iv.id, pick)
-    if (!r.ok) return toast({ title: r.message, tone: 'danger' })
-    toast({ title: `Interview confirmed with ${c.name}`, tone: 'success' })
-  }
+  const confirm = actions.readOnly
   return (
     <Card className="p-5">
       <div className="flex items-start gap-3">
@@ -60,10 +56,10 @@ function InviteCard({ iv, s }) {
           </div>
         </>
       )}
-      <Modal open={propose} onClose={() => setPropose(false)} title="Propose another time" description={`${c.name} will see your message.`} footer={<><Button variant="secondary" onClick={() => setPropose(false)}>Cancel</Button><Button disabled={!text.trim()} onClick={() => (actions.proposeTime(iv.id, text.trim()), setPropose(false), toast({ title: 'Proposal sent', tone: 'success' }))}>Send</Button></>}>
+      <Modal open={propose} onClose={() => setPropose(false)} title="Propose another time" description={`${c.name} will see your message.`} footer={<><Button variant="secondary" onClick={() => setPropose(false)}>Cancel</Button><Button disabled={!text.trim()} onClick={actions.readOnly}>Send</Button></>}>
         <Field label="When works for you?"><Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Any time after 2 pm on fair day" /></Field>
       </Modal>
-      <ConfirmDialog open={decline} onClose={() => setDecline(false)} onConfirm={() => (actions.declineInvite(iv.id), setDecline(false))} title="Decline this interview?" body={`${c.name} will be notified. This can’t be undone.`} confirmLabel="Decline interview" tone="danger" />
+      <ConfirmDialog open={decline} onClose={() => setDecline(false)} onConfirm={actions.readOnly} title="Decline this interview?" body={`${c.name} will be notified. This can’t be undone.`} confirmLabel="Decline interview" tone="danger" />
     </Card>
   )
 }

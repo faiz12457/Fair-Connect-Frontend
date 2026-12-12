@@ -3,26 +3,33 @@ import { Link, useNavigate } from 'react-router'
 import AuthLayout from '@/components/shared/AuthLayout'
 import { Button, Field, Input, Select, Checkbox, Callout } from '@/components/ui'
 import { useStore } from '@/store/store'
-import { registerStudent, rememberPendingEmail } from '@/lib/authApi'
+import { useDispatch } from 'react-redux'
+import { registerUserThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
 import { studentRegisterSchema } from '@/lib/schemas'
 import { boolProps, fieldError, inputProps } from '@/lib/form'
 
 export default function RegisterStudent() {
+  const dispatch = useDispatch()
   const s = useStore()
   const navigate = useNavigate()
   const formik = useFormik({
     initialValues: { name: '', email: '', rollNo: '', department: 'BSCS', password: '', agree: false },
     validationSchema: studentRegisterSchema(s.university.domains),
-    onSubmit: async ({ agree, ...f }, helpers) => {
+    onSubmit: async (f, helpers) => {
       helpers.setStatus(null)
-      const r = await registerStudent({ ...f, rollNo: f.rollNo.trim().toUpperCase() })
-      if (!r.ok) {
-        if (r.code === 'domain') return helpers.setFieldError('email', r.message)
-        if (r.code === 'roll_taken') return helpers.setFieldError('rollNo', r.message)
-        return helpers.setStatus(r.message || 'Something went wrong. Try again.')
+      const result = await dispatch(registerUserThunk({
+        ...f,
+        name: f.name.trim(),
+        email: f.email.trim().toLowerCase(),
+        rollNo: f.rollNo.trim().toUpperCase(),
+      }))
+      if (registerUserThunk.rejected.match(result)) {
+        const { code, message } = result.error
+        if (code === '409' && /account with this email/i.test(message)) return helpers.setFieldError('email', message)
+        if (code === '409' && /this roll number/i.test(message)) return helpers.setFieldError('rollNo', message)
+        return helpers.setStatus(message || 'Something went wrong. Try again.')
       }
-      rememberPendingEmail(r.email)
-      navigate('/verify-email', { state: { email: r.email } })
+      navigate('/verify-email', { state: { email: result.payload.email } })
     },
   })
   const errors = { name: fieldError(formik, 'name'), email: fieldError(formik, 'email'), rollNo: fieldError(formik, 'rollNo'), password: fieldError(formik, 'password'), agree: fieldError(formik, 'agree') }

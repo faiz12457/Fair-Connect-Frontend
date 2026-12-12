@@ -85,13 +85,7 @@ export default function ShareConsent() {
     ['Resume', !!student.resume, 'Not uploaded'],
     ['GitHub / LinkedIn links', p.showLinks, 'Hidden — you turned this off'],
   ]
-  const share = () => {
-    setBusy(true)
-    const r = actions.shareProfile(companyId, fairId, code)
-    if (!r.ok) return setBusy(false)
-    toast({ title: `Profile shared with ${company.name}`, tone: 'success' })
-    navigate(`/student/shared/${r.interaction.id}`, { replace: true })
-  }
+  const share = actions.readOnly
   return (
     <Frame>
       {header}

@@ -9,7 +9,6 @@ import {
   Button,
   Callout,
 } from "@/components/ui"
-import { toast } from "@/store/store"
 import { useRecruiter } from "./common"
 
 export default function Settings() {
@@ -43,7 +42,7 @@ export default function Settings() {
           </div>
           <div className="px-5 pb-5">
             <Callout tone="brand">
-              Contact Career Services to change your name or email in this demo.
+              Contact Career Services to change your name or email.
             </Callout>
           </div>
         </Card>
@@ -77,13 +76,7 @@ export default function Settings() {
           </div>
           <div className="flex justify-end border-t border-line px-5 py-4">
             <Button
-              onClick={() =>
-                toast({
-                  title: "Preferences saved",
-                  tone: "success",
-                  duration: 2500,
-                })
-              }
+              disabled
             >
               Save preferences
             </Button>
@@ -102,13 +95,7 @@ export default function Settings() {
           <div className="flex justify-end border-t border-line px-5 py-4">
             <Button
               variant="secondary"
-              onClick={() =>
-                toast({
-                  title: "Password updated",
-                  tone: "success",
-                  duration: 2500,
-                })
-              }
+              to="/forgot-password"
             >
               Update password
             </Button>

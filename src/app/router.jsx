@@ -1,7 +1,6 @@
 import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router"
 import { ToastContainer, Slide } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
-import DemoPanel from "@/components/shared/DemoPanel"
 import PublicShell from "@/components/shared/PublicShell"
 import { useTheme } from "@/lib/theme"
 
@@ -98,7 +97,6 @@ function Root() {
         className="fc-toast-container"
         theme={theme}
       />
-      <DemoPanel />
     </>
   )
 }
@@ -119,6 +117,7 @@ export const router = createBrowserRouter(
         { path: "/register/recruiter", element: <RegisterRecruiter /> },
         { path: "/verify-email", element: <VerifyEmail /> },
         { path: "/forgot-password", element: <ForgotPassword /> },
+        { path: "/reset-password", element: <ForgotPassword reset /> },
         { path: "/accept-invite", element: <AcceptInvite /> },
         { path: "/c/:companyId/:fairId", element: <ShareConsent /> },
         { path: "/fair/:fairId/checkin", element: <CheckIn /> },

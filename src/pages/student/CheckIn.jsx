@@ -34,7 +34,7 @@ export default function CheckIn() {
   else if (fair.status === 'ended' || fair.status === 'archived') body = <State icon={CalendarDays} tone="warning" title="This fair has ended" text="Check-in is closed." />
   else
     body = (
-      <State icon={CalendarDays} title={fair.name} text={`${fmtDate(fair.date, { weekday: 'long' })} · ${fair.startTime}–${fair.endTime} · ${fair.venue}`} action={<><Button size="lg" className="w-full" onClick={() => { const r = actions.checkIn(fair.id); if (!r.ok && r.code !== 'already') setErr(r.message) }}>Check in as {student.name}</Button>{err && <p className="mt-2 text-[13px] text-danger-600">{err}</p>}</>} />
+      <State icon={CalendarDays} title={fair.name} text={`${fmtDate(fair.date, { weekday: 'long' })} · ${fair.startTime}–${fair.endTime} · ${fair.venue}`} action={<><Button size="lg" className="w-full" onClick={actions.readOnly}>Check in as {student.name}</Button>{err && <p className="mt-2 text-[13px] text-danger-600">{err}</p>}</>} />
     )
 
   return (

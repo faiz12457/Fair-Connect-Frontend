@@ -76,13 +76,7 @@ export default function FairDetail() {
   const checkins = s.checkins.filter((c) => c.fairId === fair.id)
   const qrActive = assigned.filter((st) => st.qr.status === "active").length
   const idx = STEPS.indexOf(fair.status)
-  const apply = (status) => {
-    actions.setFairStatus(fair.id, status)
-    toast({
-      title: `${fair.name} is now ${FAIR_LABEL[status]}`,
-      tone: status === "live" ? "success" : "info",
-    })
-  }
+  const apply = actions.readOnly
 
   return (
     <div className="space-y-5">

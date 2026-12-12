@@ -1,6 +1,8 @@
+import { useDispatch } from 'react-redux'
+import { logoutThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
 import { useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { useSession, isEmailVerified, actions } from '@/store/store'
+import { useSession, isEmailVerified } from '@/store/store'
 
 export default function RequireRole({ role, children }) {
   const { user } = useSession()
@@ -15,10 +17,11 @@ export default function RequireRole({ role, children }) {
 }
 
 function SuspendedSignOut() {
+  const dispatch = useDispatch()
   const navigate = useNavigate()
   useEffect(() => {
     navigate('/login?reason=suspended', { replace: true })
-    actions.logout()
-  }, [navigate])
+    dispatch(logoutThunk())
+  }, [dispatch, navigate])
   return null
 }

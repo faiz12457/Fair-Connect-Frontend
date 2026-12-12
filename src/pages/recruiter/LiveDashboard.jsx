@@ -36,7 +36,7 @@ import {
   Checkbox,
   IconTile,
 } from "@/components/ui"
-import { onStoreEvent, toast } from "@/store/store"
+import { toast } from "@/store/store"
 import { timeAgo, fmtDate, daysUntil, cx } from "@/lib/format"
 import { norm } from "@/lib/match"
 import { useRecruiter, useTick } from "./common"
@@ -199,22 +199,6 @@ export default function LiveDashboard() {
     const t = setTimeout(() => setFlash(new Set()), 2400)
     return () => clearTimeout(t)
   }, [idKey])
-
-  useEffect(
-    () =>
-      onStoreEvent((e, local) => {
-        if (!local && e.type === "interaction" && e.companyId === company.id) {
-          const st = s.students.find((x) => x.id === e.studentId)
-          toast({
-            title: `New visitor${st ? `: ${st.name}` : ""}`,
-            description: `Stall ${stall?.number}`,
-            tone: "success",
-            duration: 3500,
-          })
-        }
-      }),
-    [company.id, stall?.number, s.students],
-  )
 
   const rows = useMemo(
     () =>

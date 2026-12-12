@@ -151,13 +151,7 @@ export default function StallQR() {
                   size="sm"
                   variant="danger-outline"
                   icon={RefreshCw}
-                  onClick={() => (
-                    actions.requestQrRegeneration(fair.id),
-                    toast({
-                      title: "Request sent to Career Services",
-                      tone: "success",
-                    })
-                  )}
+                  onClick={actions.readOnly}
                 >
                   Request new QR
                 </Button>

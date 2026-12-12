@@ -1,10 +1,12 @@
+import { useDispatch } from 'react-redux'
+import { logoutThunk } from '@/redux/slices/studentAuth/studentAuthSlice'
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { House, Building, ScanLine, Activity, User, Sparkles, CalendarClock, Bell, ShieldCheck, Settings, CalendarDays, LogOut } from 'lucide-react'
 import { Logo, Avatar, LiveIndicator } from '@/components/ui'
 import NotificationBell from '@/components/shared/NotificationBell'
 import RequireRole from '@/components/shared/Guards'
 import ThemeToggle from '@/components/shared/ThemeToggle'
-import { useSession, useStore, currentFair, actions } from '@/store/store'
+import { useSession, useStore, currentFair } from '@/store/store'
 import { cx } from '@/lib/format'
 
 const TABS = [
@@ -27,6 +29,7 @@ function Inner() {
   const s = useStore()
   const fair = currentFair(s)
   const loc = useLocation()
+  const dispatch = useDispatch()
   const navigate = useNavigate()
   if (!student.onboarded && !loc.pathname.startsWith('/student/onboarding')) return <Navigate to="/student/onboarding" replace />
   if (loc.pathname.startsWith('/student/onboarding')) return <Outlet />
@@ -53,7 +56,7 @@ function Inner() {
               <div className="truncate text-[13px] font-semibold text-ink-900">{user.name}</div>
               <div className="truncate text-xs text-ink-400">{student.department} · {student.rollNo}</div>
             </div>
-            <button aria-label="Sign out" title="Sign out" onClick={() => (actions.logout(), navigate('/login'))} className="grid size-8 place-items-center rounded-lg text-ink-400 hover:bg-surface-muted hover:text-ink-900"><LogOut className="size-4" /></button>
+            <button aria-label="Sign out" title="Sign out" onClick={() => (dispatch(logoutThunk()), navigate('/login'))} className="grid size-8 place-items-center rounded-lg text-ink-400 hover:bg-surface-muted hover:text-ink-900"><LogOut className="size-4" /></button>
           </div>
         </div>
       </aside>

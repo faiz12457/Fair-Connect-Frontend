@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// Colour theme store. Independent of the demo data, the session, logout, role switches and demo
-// resets: it lives in its own localStorage key and follows the OS until the user picks a theme.
+// Use the system theme unless a preference has been saved.
 const KEY = 'fairconnect-theme'
 const THEME_COLOR = { light: '#ffffff', dark: '#0a1222' }
 const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null

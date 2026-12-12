@@ -2,7 +2,6 @@ import { X, MailCheck, MailWarning, DoorOpen, Share2, CalendarClock } from "luci
 import { Drawer, Avatar, Badge, Callout } from "@/components/ui"
 import StudentProfileView from "@/components/domain/StudentProfileView"
 import ResendButton from "@/components/shared/ResendButton"
-import { adminResendVerification } from "@/lib/authApi"
 import { completeness } from "@/lib/match"
 import { fmtDate, fmtDateTime } from "@/lib/format"
 import { isEmailVerified } from "@/store/store"
@@ -88,8 +87,7 @@ function Body({ s, student, user, onClose }) {
               email={student.email}
               size="sm"
               className="mt-3"
-              send={() => adminResendVerification(student.id)}
-              toastFor={(to) => ({ title: "Verification email resent", description: `Sent to ${to}.` })}
+              unavailableMessage="Administrator resend is unavailable."
             />
           </Callout>
         )}

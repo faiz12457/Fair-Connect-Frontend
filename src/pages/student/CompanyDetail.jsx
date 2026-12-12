@@ -30,7 +30,7 @@ export default function CompanyDetail() {
               <span className="inline-flex items-center gap-1"><Globe className="size-3.5" />{c.website}</span>
             </div>
           </div>
-          <Button variant={marked ? 'secondary' : 'primary'} icon={Bookmark} onClick={() => actions.toggleBookmark(c.id)}>{marked ? 'Saved' : 'Save'}</Button>
+          <Button variant={marked ? 'secondary' : 'primary'} icon={Bookmark} onClick={actions.readOnly}>{marked ? 'Saved' : 'Save'}</Button>
         </div>
         <p className="mt-4 text-[15px] leading-relaxed text-ink-600">{c.about}</p>
         {c.perks?.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{c.perks.map((p) => <Badge key={p}>{p}</Badge>)}</div>}

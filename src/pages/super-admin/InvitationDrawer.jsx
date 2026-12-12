@@ -1,13 +1,10 @@
-import { X, Ban, Inbox, ExternalLink, TimerOff, MailWarning, Clock, CircleCheck, ShieldCheck } from 'lucide-react'
+import { X, Ban, MailWarning, Clock, CircleCheck, ShieldCheck } from 'lucide-react'
 import { Drawer, Avatar, Badge, Button, Callout } from '@/components/ui'
-import { actions } from '@/store/store'
-import { AUTH_MODE } from '@/lib/authApi'
 import { INVITE_STATUS, DELIVERY_STATUS, canResend, canRevoke, inviteStatus } from '@/lib/adminInvites'
 import { fmtDateTime, timeAgo, cx } from '@/lib/format'
 import { userById, invitationEvents, relativeTime } from './common'
 import { ResendInviteButton } from './InvitationActions'
 
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
 
 export default function InvitationDrawer({ s, inv, now, onClose, onRevoke }) {
   return (
@@ -24,7 +21,6 @@ function Body({ s, inv, now, onClose, onRevoke }) {
   const inviter = userById(s, inv.invitedBy)
   const revoker = userById(s, inv.revokedBy)
   const events = invitationEvents(s, inv)
-  const mail = s.emailOutbox.find((m) => m.kind === 'admin_invite' && m.invitationId === inv.id)
   const failed = status === 'pending' && inv.delivery?.status === 'failed'
   const rows = [
     ['Invited by', inviter?.name || 'Super Admin'],
@@ -89,22 +85,6 @@ function Body({ s, inv, now, onClose, onRevoke }) {
           </dl>
         </section>
 
-        {AUTH_MODE === 'demo' && status === 'pending' && mail && !failed && (
-          <section aria-label="Demo inbox" className="rounded-2xl border border-dashed border-ink-300 p-4">
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-900">
-              <Inbox className="size-4 text-brand-600" /> Demo inbox <span className="font-medium text-ink-400">&middot; prototype only</span>
-            </div>
-            <p className="mt-1 text-xs text-ink-400">No real email is sent. This is the message {inv.name.split(' ')[0]} would receive. Earlier links stop working after a resend.</p>
-            <div className="mt-3 rounded-xl bg-surface-muted px-3 py-2.5 ring-1 ring-line ring-inset">
-              <div className="truncate text-[13px] font-semibold text-ink-900">{mail.subject}</div>
-              <div className="text-xs text-ink-400">To {mail.to} &middot; {timeAgo(mail.at)}</div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                <Button size="sm" icon={ExternalLink} href={`${BASE}${mail.link}`} target="_blank" rel="noreferrer">Open invitation link</Button>
-                <Button size="sm" variant="secondary" icon={TimerOff} onClick={() => actions.demoExpireInvitation(inv.id)}>Simulate expiry</Button>
-              </div>
-            </div>
-          </section>
-        )}
 
         <section>
           <SectionTitle>History</SectionTitle>
